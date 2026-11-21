@@ -1,4 +1,6 @@
 import { useHealth } from '../../hooks/useHealth.js'
+import { useNavigate } from 'react-router-dom'
+import { clearAuth, getStoredUser } from '../../lib/authStore.js'
 
 /**
  * TopBar — global header with RailSync branding, corridor selector (placeholder),
@@ -7,6 +9,13 @@ import { useHealth } from '../../hooks/useHealth.js'
  */
 export default function TopBar() {
   const { data: healthData, isError } = useHealth()
+  const navigate = useNavigate()
+  const user = getStoredUser()
+
+  function logout() {
+    clearAuth()
+    navigate('/login', { replace: true })
+  }
 
   return (
     <header className="
@@ -59,20 +68,20 @@ export default function TopBar() {
 
       {/* User menu stub */}
       <button
+        onClick={logout}
         className="
           flex items-center gap-2 rounded-md px-2 py-1.5
           text-rs-muted hover:text-rs-text hover:bg-rs-elevated
           transition-colors text-xs
         "
-        aria-label="User menu (not yet implemented)"
-        disabled
+        aria-label="Logout"
       >
         <div className="w-7 h-7 rounded-full bg-rs-elevated border border-rs-border flex items-center justify-center">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 text-rs-muted" aria-hidden="true">
             <path d="M10 8a3 3 0 100-6 3 3 0 000 6zM3.465 14.493a1.23 1.23 0 00.41 1.412A9.957 9.957 0 0010 18c2.31 0 4.438-.784 6.131-2.1.43-.333.604-.903.408-1.41a7.002 7.002 0 00-13.074.003z" />
           </svg>
         </div>
-        <span>Demo User</span>
+        <span>{user?.role ?? 'Demo User'}</span>
       </button>
     </header>
   )

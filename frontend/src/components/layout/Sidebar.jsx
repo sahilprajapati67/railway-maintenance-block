@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { useState } from 'react'
+import { getStoredUser } from '../../lib/authStore.js'
 
 // ── Navigation items (04_UI_UX_DESIGN_SPEC §2 — 10 nav items) ────────────────
 const NAV_ITEMS = [
@@ -103,6 +104,11 @@ const NAV_ITEMS = [
  */
 export default function Sidebar() {
   const [collapsed, setCollapsed] = useState(false)
+  const user = getStoredUser()
+  const role = user?.role
+  const visibleItems = NAV_ITEMS.filter((item) =>
+    item.path !== '/approvals' || ['ADMIN', 'REVIEWER'].includes(role),
+  )
 
   return (
     <nav
@@ -140,7 +146,7 @@ export default function Sidebar() {
 
       {/* Nav items */}
       <ul role="list" className="flex-1 flex flex-col gap-0.5 py-3 px-2 overflow-y-auto">
-        {NAV_ITEMS.map((item) => (
+        {visibleItems.map((item) => (
           <li key={item.path}>
             <NavLink
               to={item.path}

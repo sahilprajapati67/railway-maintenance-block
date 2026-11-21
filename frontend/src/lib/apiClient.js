@@ -11,6 +11,7 @@
  */
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
+import { clearAuth, getStoredToken } from './authStore.js'
 
 /**
  * Wrapper around fetch that:
@@ -25,16 +26,22 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
  */
 export async function apiFetch(path, options = {}) {
   const url = `${BASE_URL}${path}`
+  const token = getStoredToken()
 
   const response = await fetch(url, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
   })
 
   if (!response.ok) {
+    if (response.status === 401) {
+      clearAuth()
+      window.dispatchEvent(new CustomEvent('railsync:unauthorized'))
+    }
     let errorBody = {}
     try {
       errorBody = await response.json()

@@ -65,3 +65,217 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--rs-muted);
 }
+
+/* Live Operations (Milestone 2 frontend) */
+.operations-page {
+  min-height: 100%;
+}
+
+.operations-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  margin-bottom: 10px;
+  border: 1px solid var(--rs-border);
+  border-radius: 8px;
+  background: var(--rs-surface);
+}
+
+.operations-toolbar button,
+.map-layers button {
+  min-height: 32px;
+  border: 1px solid var(--rs-border);
+  border-radius: 5px;
+  background: var(--rs-elevated);
+  color: var(--rs-text);
+  padding: 5px 9px;
+  font-size: 12px;
+}
+
+.operations-toolbar button:disabled,
+.operations-toolbar input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.operations-toolbar .speed-active {
+  border-color: var(--rs-cyan);
+  color: var(--rs-cyan);
+}
+
+.scrubber {
+  flex: 1 1 160px;
+  min-width: 120px;
+  accent-color: var(--rs-cyan);
+}
+
+.search-input {
+  width: 180px;
+  min-height: 32px;
+  border: 1px solid var(--rs-border);
+  border-radius: 5px;
+  background: var(--rs-bg);
+  color: var(--rs-text);
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.operations-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 10px;
+  min-height: 560px;
+}
+
+.map-shell {
+  position: relative;
+  min-height: 560px;
+  overflow: hidden;
+  border: 1px solid var(--rs-border);
+  border-radius: 8px;
+  background: #101827;
+}
+
+.operations-map {
+  width: 100%;
+  height: 560px;
+  background: #101827;
+}
+
+.neutral-map {
+  background:
+    linear-gradient(rgba(38,53,75,.18) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(38,53,75,.18) 1px, transparent 1px),
+    #101827;
+  background-size: 24px 24px;
+}
+
+.map-layers {
+  position: absolute;
+  z-index: 1000;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  border: 1px solid var(--rs-border);
+  border-radius: 6px;
+  background: rgba(15,23,42,.95);
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+.map-layers label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.map-legend {
+  position: absolute;
+  z-index: 1000;
+  left: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 10px;
+  border: 1px solid var(--rs-border);
+  border-radius: 6px;
+  background: rgba(15,23,42,.95);
+  padding: 7px 9px;
+  font-size: 11px;
+}
+
+.map-legend i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+.legend-track { border-top: 3px solid #91A0B7; }
+.legend-station { border-radius: 50%; border: 2px solid var(--rs-cyan); }
+.legend-train { border-radius: 3px; background: #3B82F6; }
+.legend-selected { border-radius: 2px; background: var(--rs-cyan); }
+
+.train-inspector {
+  min-height: 560px;
+  border: 1px solid var(--rs-border);
+  border-radius: 8px;
+  background: var(--rs-surface);
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.inspector-label {
+  display: block;
+  color: var(--rs-muted);
+  font-size: 11px;
+  margin-bottom: 3px;
+}
+
+.rail-sync-train {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid #93C5FD;
+  background: #1D4ED8;
+  box-shadow: 0 2px 8px rgba(0,0,0,.55);
+  transition: box-shadow 120ms;
+}
+
+.rail-sync-train span {
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 9px solid white;
+  transform: translateY(-2px);
+}
+
+.rail-sync-train-selected {
+  box-shadow: 0 0 0 5px rgba(34,211,238,.28), 0 2px 8px rgba(0,0,0,.55);
+  border-color: var(--rs-cyan);
+}
+
+@media (max-width: 640px) {
+  .operations-layout {
+    display: block;
+  }
+
+  .operations-map,
+  .map-shell {
+    height: 56vh;
+    min-height: 420px;
+  }
+
+  .train-inspector {
+    position: fixed;
+    z-index: 1200;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    min-height: 220px;
+    max-height: 42vh;
+    border-radius: 12px 12px 0 0;
+  }
+
+  .map-layers {
+    left: 8px;
+    right: 8px;
+    flex-wrap: wrap;
+  }
+
+  .map-legend {
+    flex-wrap: wrap;
+    max-width: 70%;
+  }
+
+  .search-input {
+    width: 100%;
+  }
+}
