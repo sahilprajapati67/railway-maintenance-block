@@ -12,7 +12,7 @@ import logging
 import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, WebSocket
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.logging_config import setup_logging
+from app.websocket.operations import operations_websocket
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +64,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.websocket("/api/v1/ws/operations")
+async def operations_websocket_route(websocket: WebSocket):
+    await operations_websocket(websocket)
 
 # ── Request-ID middleware ─────────────────────────────────────────────────────
 

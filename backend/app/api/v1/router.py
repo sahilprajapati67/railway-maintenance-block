@@ -7,7 +7,7 @@ Milestone 0: health endpoints only.
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import auth, health, reference
+from app.api.v1.endpoints import auth, health, reference, simulation
 
 api_router = APIRouter()
 
@@ -19,3 +19,6 @@ api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 
 # Reference data (corridors, stations, sections, trains, routes, departments, resources, tasks, assets)
 api_router.include_router(reference.router, tags=["reference"])
+
+# Train operations and deterministic simulation
+api_router.include_router(simulation.router, tags=["simulation"])
