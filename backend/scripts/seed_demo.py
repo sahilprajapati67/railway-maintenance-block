@@ -284,7 +284,7 @@ def seed_database(db: Session) -> dict:
             db.flush()
 
             r = route_main if i % 2 == 0 else route_loop
-            start_time = now + timedelta(minutes=i * 45)
+            start_time = now + timedelta(minutes=i * 5)
             end_time = start_time + timedelta(hours=2, minutes=15)
             tr = TrainRun(
                 train_id=t.id,
@@ -297,6 +297,20 @@ def seed_database(db: Session) -> dict:
                 data_source_type="SIMULATED",
             )
             db.add(tr)
+        else:
+            r = route_main if i % 2 == 0 else route_loop
+            start_time = now + timedelta(minutes=i * 5)
+            tr = db.execute(
+                select(TrainRun).where(TrainRun.train_id == t.id)
+            ).scalar_one_or_none()
+            if tr:
+                tr.route_id = r.id
+                tr.service_date = today
+                tr.scheduled_start_at = start_time
+                tr.scheduled_end_at = start_time + timedelta(hours=2, minutes=15)
+                tr.simulated_delay_minutes = 15 if i == 3 else 0
+                tr.status = "SCHEDULED"
+                tr.data_source_type = "SIMULATED"
         trains.append(t)
     db.flush()
 
@@ -453,8 +467,15 @@ def seed_database(db: Session) -> dict:
                     speed_multiplier=mult,
                     is_active=active,
                     scenario_config=cfg,
+                    simulation_start_at=now,
                 )
             )
+        else:
+            scen.seed = seed
+            scen.speed_multiplier = mult
+            scen.is_active = active
+            scen.scenario_config = cfg
+            scen.simulation_start_at = now
     db.commit()
 
     return {
