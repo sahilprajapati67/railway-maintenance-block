@@ -1,0 +1,29 @@
+version: "3.9"
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# RailSync — Docker Compose (development)
+# Provides PostgreSQL only. Backend and frontend run as local processes.
+# ═══════════════════════════════════════════════════════════════════════════════
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: railsync
+      POSTGRES_USER: railsync
+      POSTGRES_PASSWORD: railsync_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U railsync -d railsync"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  pgdata:
+    driver: local

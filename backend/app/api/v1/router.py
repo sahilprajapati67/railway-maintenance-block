@@ -1,0 +1,21 @@
+"""
+API v1 root router.
+
+Each feature module registers its own sub-router here.
+Milestone 0: health endpoints only.
+"""
+
+from fastapi import APIRouter
+
+from app.api.v1.endpoints import auth, health, reference
+
+api_router = APIRouter()
+
+# Health / readiness — no auth required
+api_router.include_router(health.router)
+
+# Authentication & current user
+api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
+
+# Reference data (corridors, stations, sections, trains, routes, departments, resources, tasks, assets)
+api_router.include_router(reference.router, tags=["reference"])

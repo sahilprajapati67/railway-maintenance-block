@@ -1,0 +1,67 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── RailSync CSS custom properties (design tokens) ─────────────────────────
+   Values mirror tailwind.config.js for use in vanilla CSS when needed.
+   Source: 04_UI_UX_DESIGN_SPEC §11
+   ──────────────────────────────────────────────────────────────────────────── */
+:root {
+  --rs-bg:       #0B1220;
+  --rs-sidebar:  #0F172A;
+  --rs-surface:  #111C2E;
+  --rs-elevated: #172338;
+  --rs-border:   #26354B;
+  --rs-text:     #E8EEF7;
+  --rs-muted:    #91A0B7;
+  --rs-cyan:     #22D3EE;
+  --rs-blue:     #3B82F6;
+  --rs-green:    #22C55E;
+  --rs-amber:    #F59E0B;
+  --rs-red:      #EF4444;
+  --rs-violet:   #A78BFA;
+}
+
+/* ── Base resets ─────────────────────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--rs-bg);
+  color: var(--rs-text);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Tabular numerals for IDs, times, KPIs ───────────────────────────────── */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Scrollbar styling (Webkit) ───────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--rs-sidebar);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--rs-border);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--rs-muted);
+}
