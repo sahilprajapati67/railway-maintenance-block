@@ -4,9 +4,9 @@ Pydantic schemas for Auth, Reference Data, and Maintenance entities.
 
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
 
 # ── Generic Pagination Wrapper ────────────────────────────────────────────────
@@ -202,6 +202,269 @@ class MaintenanceTaskResponse(BaseModel):
     required_equipment: list[str] | None
     compatible_group_key: str | None
     data_source_type: str
+    earliest_start_at: datetime | None = None
+    latest_finish_at: datetime | None = None
+    external_reference: str | None = None
+
+
+class MaintenanceTaskCreate(BaseModel):
+    title: str
+    description: str | None = None
+    department_id: uuid.UUID
+    asset_id: uuid.UUID
+    section_id: uuid.UUID
+    defect_category: str
+    severity: str
+    urgency: str
+    estimated_duration_minutes: int
+    due_at: datetime | None = None
+    reported_at: datetime | None = None
+    required_skills: list[str] | None = None
+    required_equipment: list[str] | None = None
+    compatible_group_key: str | None = None
+    earliest_start_at: datetime | None = None
+    latest_finish_at: datetime | None = None
+
+
+class MaintenanceTaskUpdate(BaseModel):
+    title: str | None = None
+    description: str | None = None
+    department_id: uuid.UUID | None = None
+    asset_id: uuid.UUID | None = None
+    section_id: uuid.UUID | None = None
+    defect_category: str | None = None
+    severity: str | None = None
+    urgency: str | None = None
+    estimated_duration_minutes: int | None = None
+    due_at: datetime | None = None
+    reported_at: datetime | None = None
+    required_skills: list[str] | None = None
+    required_equipment: list[str] | None = None
+    compatible_group_key: str | None = None
+    earliest_start_at: datetime | None = None
+    latest_finish_at: datetime | None = None
+
+
+class MaintenanceStatusUpdate(BaseModel):
+    status: str
+
+
+class AssetCreate(BaseModel):
+    asset_code: str
+    asset_type: str
+    name: str
+    section_id: uuid.UUID
+    station_id: uuid.UUID | None = None
+    criticality: str = "MEDIUM"
+    condition_score: float | None = None
+    last_inspected_at: datetime | None = None
+
+
+class AuditLogResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    actor_user_id: uuid.UUID | None
+    action: str
+    entity_type: str
+    entity_id: uuid.UUID | None
+    before_data: dict[str, Any] | None
+    after_data: dict[str, Any] | None
+    created_at: datetime
+
+
+class PriorityRunRequest(BaseModel):
+    task_ids: list[uuid.UUID] | None = None
+    selected_task_ids: list[uuid.UUID] | None = None
+    as_of: datetime | None = None
+
+
+class ScheduleObjectiveWeightsRequest(BaseModel):
+    priority: StrictInt = Field(default=100, ge=0)
+    disruption: StrictInt = Field(default=30, ge=0)
+    block_fragmentation: StrictInt = Field(default=15, ge=0)
+    overdue_bonus: StrictInt | None = Field(default=None, ge=0)
+    critical_bonus: StrictInt | None = Field(default=None, ge=0)
+
+
+class ScheduleRunRequest(BaseModel):
+    corridor_id: uuid.UUID
+    planning_start_at: datetime
+    planning_end_at: datetime
+    task_ids: list[uuid.UUID] = Field(default_factory=list)
+    time_limit_seconds: int | None = Field(default=None, gt=0)
+    objective_weights: ScheduleObjectiveWeightsRequest = Field(
+        default_factory=ScheduleObjectiveWeightsRequest
+    )
+    scenario_id: uuid.UUID | None = None
+    planning_horizon: Literal["DAY", "WEEK", "MONTH"] = "DAY"
+
+    @model_validator(mode="after")
+    def validate_schedule_range(self):
+        start = self.planning_start_at
+        end = self.planning_end_at
+        if start.tzinfo is None or start.utcoffset() is None:
+            raise ValueError("planning_start_at must include a timezone")
+        if end.tzinfo is None or end.utcoffset() is None:
+            raise ValueError("planning_end_at must include a timezone")
+        if end <= start:
+            raise ValueError("planning_end_at must be after planning_start_at")
+        max_days = {"DAY": 1, "WEEK": 7, "MONTH": 31}[self.planning_horizon]
+        if (end - start).total_seconds() > max_days * 24 * 60 * 60:
+            raise ValueError(
+                f"planning range cannot exceed the {self.planning_horizon} horizon"
+            )
+        if len(self.task_ids) != len(set(self.task_ids)):
+            raise ValueError("task_ids must not contain duplicates")
+        priority_weight = self.objective_weights.priority
+        for field_name in ("overdue_bonus", "critical_bonus"):
+            bonus = getattr(self.objective_weights, field_name)
+            if bonus is not None and bonus > priority_weight:
+                raise ValueError(f"{field_name} cannot exceed the priority weight")
+        return self
+
+
+class TrainDelayAdjustment(BaseModel):
+    kind: Literal["TRAIN_DELAY_ADJUSTMENT"]
+    train_run_id: str = Field(min_length=1, max_length=200)
+    delta_minutes: StrictInt = Field(ge=-1440, le=1440)
+
+
+class TaskDurationChange(BaseModel):
+    kind: Literal["TASK_DURATION_CHANGE"]
+    task_id: uuid.UUID
+    duration_minutes: StrictInt = Field(ge=1, le=1440)
+
+
+class ResourceUnavailableChange(BaseModel):
+    kind: Literal["RESOURCE_UNAVAILABLE"]
+    resource_id: uuid.UUID
+    from_: datetime = Field(alias="from")
+    to: datetime
+
+    @model_validator(mode="after")
+    def validate_interval(self):
+        if (
+            self.from_.tzinfo is None
+            or self.from_.utcoffset() is None
+            or self.to.tzinfo is None
+            or self.to.utcoffset() is None
+            or self.to <= self.from_
+        ):
+            raise ValueError(
+                "resource unavailable range must be a valid timezone-aware interval"
+            )
+        return self
+
+
+class WindowClosedChange(BaseModel):
+    kind: Literal["WINDOW_CLOSED"]
+    section_id: uuid.UUID
+    from_: datetime = Field(alias="from")
+    to: datetime
+
+    @model_validator(mode="after")
+    def validate_interval(self):
+        if (
+            self.from_.tzinfo is None
+            or self.from_.utcoffset() is None
+            or self.to.tzinfo is None
+            or self.to.utcoffset() is None
+            or self.to <= self.from_
+        ):
+            raise ValueError(
+                "window closed range must be a valid timezone-aware interval"
+            )
+        return self
+
+
+class TaskPriorityChange(BaseModel):
+    kind: Literal["TASK_PRIORITY_CHANGE"]
+    task_id: uuid.UUID
+    priority_score: float = Field(ge=0, le=100, allow_inf_nan=False)
+
+
+WhatIfChange = Annotated[
+    TrainDelayAdjustment
+    | TaskDurationChange
+    | ResourceUnavailableChange
+    | WindowClosedChange
+    | TaskPriorityChange,
+    Field(discriminator="kind"),
+]
+
+
+class WhatIfRequest(BaseModel):
+    changes: list[WhatIfChange] = Field(min_length=1)
+    change_penalty: StrictInt | None = Field(default=None, ge=0, le=1_000_000)
+
+
+class ScheduleTimelineSection(BaseModel):
+    id: uuid.UUID
+    code: str
+    name: str
+    display_order: int
+
+
+class ScheduleTimelineWindow(BaseModel):
+    window_id: str
+    section_id: uuid.UUID
+    starts_at: datetime
+    ends_at: datetime
+    disruption_cost: int
+    nearby_high_impact_train_ids: list[str]
+
+
+class ScheduleTimelineOccupancy(BaseModel):
+    section_id: uuid.UUID
+    train_run_id: str
+    train_number: str | None
+    raw_starts_at: datetime
+    raw_ends_at: datetime
+    buffered_starts_at: datetime
+    buffered_ends_at: datetime
+    high_impact: bool
+
+
+class ScheduleTimelineResponse(BaseModel):
+    schedule_run_id: uuid.UUID
+    planning_start_at: datetime
+    planning_end_at: datetime
+    planning_horizon: Literal["DAY", "WEEK", "MONTH"]
+    snapshot_created_at: datetime
+    from_at: datetime
+    to_at: datetime
+    sections: list[ScheduleTimelineSection]
+    candidate_windows: list[ScheduleTimelineWindow]
+    occupancies: list[ScheduleTimelineOccupancy]
+    priorities: dict[str, Any]
+    high_impact_definition: str
+    data_status: Literal["SIMULATED"] = "SIMULATED"
+    provenance: dict[str, Any]
+
+
+class PriorityExplanationFactor(BaseModel):
+    factor: str
+    value: str | int | float
+    normalized_value: float
+    contribution: float
+    reason: str
+
+
+class PriorityResultResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    task_id: uuid.UUID
+    score: float
+    priority_band: str
+    model_type: str
+    model_version: str
+    feature_values: dict[str, Any] | None = None
+    explanation: list[dict[str, Any]]
+    data_status: str = "SIMULATED"
+    synthetic_disclosure: str | None = None
+    created_at: datetime
 
 
 class SimulationStateResponse(BaseModel):

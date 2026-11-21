@@ -1,0 +1,115 @@
+- generic [ref=f8e3]:
+  - banner "Simulation disclaimer" [ref=f8e4]:
+    - generic [ref=f8e7]: DEMO SIMULATION — NOT LIVE RAILWAY DATA
+  - generic [ref=f8e8]:
+    - navigation "Main navigation" [ref=f8e9]:
+      - generic [ref=f8e10]:
+        - generic [ref=f8e14]: RailSync
+        - button "Collapse sidebar" [ref=f8e15] [cursor=pointer]
+      - list [ref=f8e18]:
+        - listitem [ref=f8e19]:
+          - link "Overview" [ref=f8e20] [cursor=pointer]:
+            - /url: /
+        - listitem [ref=f8e25]:
+          - link "Live Operations" [ref=f8e26] [cursor=pointer]:
+            - /url: /operations
+        - listitem [ref=f8e31]:
+          - link "Maintenance" [ref=f8e32] [cursor=pointer]:
+            - /url: /maintenance
+        - listitem [ref=f8e37]:
+          - link "AI Prioritisation" [ref=f8e38] [cursor=pointer]:
+            - /url: /prioritisation
+        - listitem [ref=f8e43]:
+          - link "Block Scheduling" [ref=f8e44] [cursor=pointer]:
+            - /url: /scheduling
+        - listitem [ref=f8e49]:
+          - link "Conflicts" [ref=f8e50] [cursor=pointer]:
+            - /url: /conflicts
+        - listitem [ref=f8e55]:
+          - link "Reports" [ref=f8e56] [cursor=pointer]:
+            - /url: /reports
+        - listitem [ref=f8e61]:
+          - link "Data & Simulation" [ref=f8e62] [cursor=pointer]:
+            - /url: /data-simulation
+        - listitem [ref=f8e68]:
+          - link "Settings" [ref=f8e69] [cursor=pointer]:
+            - /url: /settings
+      - generic [ref=f8e74]: v0.1.0 · SIMULATED
+    - generic [ref=f8e75]:
+      - banner [ref=f8e76]:
+        - generic [ref=f8e77]:
+          - generic [ref=f8e80]: Central Demo Division
+          - generic [ref=f8e81]: ·
+          - generic [ref=f8e82]: SIMULATED
+        - generic "API connected" [ref=f8e83]: API
+        - generic "Simulation time" [ref=f8e86]: "SIM: --:--"
+        - button "Notifications (not yet implemented)" [disabled] [ref=f8e87]
+        - button "Logout" [ref=f8e90] [cursor=pointer]:
+          - generic [ref=f8e94]: PLANNER
+      - main [ref=f8e95]:
+        - generic [ref=f8e96]:
+          - generic [ref=f8e97]:
+            - generic [ref=f8e98]:
+              - paragraph [ref=f8e99]: SIMULATED PLANNING
+              - heading "Block Scheduling" [level=1] [ref=f8e100]
+              - paragraph [ref=f8e101]: Review candidate maintenance windows and generate a validated demo proposal.
+            - generic [ref=f8e102]: SIMULATED
+          - generic [ref=f8e103]: SIMULATED planning data only — this proposal is not a real block authorisation or safety approval.
+          - generic [ref=f8e105]:
+            - generic [ref=f8e106]:
+              - generic [ref=f8e107]: Corridor
+              - combobox "Corridor" [ref=f8e108]:
+                - option "DEMO-CORRIDOR-01 · Central Demo Division — SIMULATED" [selected]
+            - generic [ref=f8e109]:
+              - generic [ref=f8e110]: Planning date
+              - textbox "Planning date" [ref=f8e111]: 2026-11-21
+            - generic [ref=f8e112]:
+              - generic [ref=f8e113]: Horizon
+              - combobox "Horizon" [ref=f8e114]:
+                - option "DAY" [selected]
+                - option "WEEK"
+                - option "MONTH"
+            - generic [ref=f8e129]:
+              - button "Optimisation settings" [ref=f8e130] [cursor=pointer]
+              - button "Generate schedule" [ref=f8e377] [cursor=pointer]
+          - button "Configure solver weights and bonuses" [ref=f8e133] [cursor=pointer]
+          - status [ref=f8e378]: Schedule run created by the server.
+          - generic [ref=f8e115]:
+            - status [ref=f8e379]: Loading selected schedule run…
+            - complementary [ref=f8e121]:
+              - region "Unassigned tasks" [ref=f8e305]:
+                - generic [ref=f8e306]:
+                  - generic [ref=f8e307]:
+                    - paragraph [ref=f8e308]: TASKS NEEDING REVIEW
+                    - heading "Unassigned tasks" [level=2] [ref=f8e309]
+                  - generic [ref=f8e310]: "0"
+                - status [ref=f8e381]: Loading unassigned tasks…
+                - list
+              - region "Conflict summary" [ref=f8e349]:
+                - generic [ref=f8e350]:
+                  - generic [ref=f8e351]:
+                    - paragraph [ref=f8e352]: VALIDATION
+                    - heading "Conflict summary" [level=2] [ref=f8e353]
+                  - generic [ref=f8e354]: "0"
+                - status [ref=f8e382]: Loading conflict summary…
+              - region "Run history" [ref=f8e122]:
+                - generic [ref=f8e123]:
+                  - generic [ref=f8e124]:
+                    - paragraph [ref=f8e125]: RECENT ACTIVITY
+                    - heading "Run history" [level=2] [ref=f8e126]
+                  - generic [ref=f8e127]: "2"
+                - list [ref=f8e361]:
+                  - listitem [ref=f8e362]:
+                    - button "normal_operations DAY schedule FEASIBLE — 20 scheduled · 5 unassigned" [ref=f8e363] [cursor=pointer]:
+                      - generic [ref=f8e364]:
+                        - strong [ref=f8e365]: normal_operations DAY schedule
+                        - generic "Valid schedule found; optimality not proven" [ref=f8e366]: FEASIBLE
+                      - generic [ref=f8e367]: —
+                      - generic [ref=f8e368]: 20 scheduled · 5 unassigned
+                  - listitem [ref=f8e369]:
+                    - button "normal_operations DAY schedule FAILED — 23 scheduled · 2 unassigned" [ref=f8e370] [cursor=pointer]:
+                      - generic [ref=f8e371]:
+                        - strong [ref=f8e372]: normal_operations DAY schedule
+                        - generic [ref=f8e373]: FAILED
+                      - generic [ref=f8e374]: —
+                      - generic [ref=f8e375]: 23 scheduled · 2 unassigned

@@ -35,7 +35,8 @@ frontend/.env.*
 
 # ── Data – never commit restricted or large files ─────────────────────────────
 data/raw/
-data/models/
+/data/models/
+/backend/data/models/
 *.pkl
 *.joblib
 

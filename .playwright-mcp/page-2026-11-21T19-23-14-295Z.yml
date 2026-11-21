@@ -1,0 +1,85 @@
+- generic [ref=f8e3]:
+  - banner "Simulation disclaimer" [ref=f8e4]:
+    - generic [ref=f8e7]: DEMO SIMULATION — NOT LIVE RAILWAY DATA
+  - generic [ref=f8e8]:
+    - navigation "Main navigation" [ref=f8e9]:
+      - generic [ref=f8e10]:
+        - generic [ref=f8e14]: RailSync
+        - button "Collapse sidebar" [ref=f8e15] [cursor=pointer]
+      - list [ref=f8e18]:
+        - listitem [ref=f8e19]:
+          - link "Overview" [ref=f8e20] [cursor=pointer]:
+            - /url: /
+        - listitem [ref=f8e25]:
+          - link "Live Operations" [ref=f8e26] [cursor=pointer]:
+            - /url: /operations
+        - listitem [ref=f8e31]:
+          - link "Maintenance" [ref=f8e32] [cursor=pointer]:
+            - /url: /maintenance
+        - listitem [ref=f8e37]:
+          - link "AI Prioritisation" [ref=f8e38] [cursor=pointer]:
+            - /url: /prioritisation
+        - listitem [ref=f8e43]:
+          - link "Block Scheduling" [ref=f8e44] [cursor=pointer]:
+            - /url: /scheduling
+        - listitem [ref=f8e49]:
+          - link "Conflicts" [ref=f8e50] [cursor=pointer]:
+            - /url: /conflicts
+        - listitem [ref=f8e55]:
+          - link "Reports" [ref=f8e56] [cursor=pointer]:
+            - /url: /reports
+        - listitem [ref=f8e61]:
+          - link "Data & Simulation" [ref=f8e62] [cursor=pointer]:
+            - /url: /data-simulation
+        - listitem [ref=f8e68]:
+          - link "Settings" [ref=f8e69] [cursor=pointer]:
+            - /url: /settings
+      - generic [ref=f8e74]: v0.1.0 · SIMULATED
+    - generic [ref=f8e75]:
+      - banner [ref=f8e76]:
+        - generic [ref=f8e77]:
+          - generic [ref=f8e80]: Central Demo Division
+          - generic [ref=f8e81]: ·
+          - generic [ref=f8e82]: SIMULATED
+        - generic "API connected" [ref=f8e83]: API
+        - generic "Simulation time" [ref=f8e86]: "SIM: --:--"
+        - button "Notifications (not yet implemented)" [disabled] [ref=f8e87]
+        - button "Logout" [ref=f8e90] [cursor=pointer]:
+          - generic [ref=f8e94]: PLANNER
+      - main [ref=f8e95]:
+        - generic [ref=f8e96]:
+          - generic [ref=f8e97]:
+            - generic [ref=f8e98]:
+              - paragraph [ref=f8e99]: SIMULATED PLANNING
+              - heading "Block Scheduling" [level=1] [ref=f8e100]
+              - paragraph [ref=f8e101]: Review candidate maintenance windows and generate a validated demo proposal.
+            - generic [ref=f8e102]: SIMULATED
+          - generic [ref=f8e103]: SIMULATED planning data only — this proposal is not a real block authorisation or safety approval.
+          - generic [ref=f8e105]:
+            - generic [ref=f8e106]:
+              - generic [ref=f8e107]: Corridor
+              - combobox "Corridor" [disabled] [ref=f8e108]:
+                - option "No corridors available" [selected]
+            - generic [ref=f8e109]:
+              - generic [ref=f8e110]: Planning date
+              - textbox "Planning date" [ref=f8e111]: 2026-11-21
+            - generic [ref=f8e112]:
+              - generic [ref=f8e113]: Horizon
+              - combobox "Horizon" [ref=f8e114]:
+                - option "DAY" [selected]
+                - option "WEEK"
+                - option "MONTH"
+          - generic [ref=f8e115]:
+            - generic [ref=f8e117]:
+              - paragraph [ref=f8e118]: NO RUN SELECTED
+              - heading "No schedule proposal yet" [level=2] [ref=f8e119]
+              - paragraph [ref=f8e120]: A planner or administrator must create a proposal before it can be reviewed.
+            - complementary [ref=f8e121]:
+              - region "Run history" [ref=f8e122]:
+                - generic [ref=f8e123]:
+                  - generic [ref=f8e124]:
+                    - paragraph [ref=f8e125]: RECENT ACTIVITY
+                    - heading "Run history" [level=2] [ref=f8e126]
+                  - generic [ref=f8e127]: "0"
+                - paragraph [ref=f8e128]: No schedule runs for this corridor yet. Generate a SIMULATED proposal to begin.
+                - list

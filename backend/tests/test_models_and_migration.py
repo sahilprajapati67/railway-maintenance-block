@@ -400,6 +400,29 @@ def test_parent_run_id_self_reference(db_session: Session):
     assert len(baseline.what_if_copies) == 1
 
 
+def test_schedule_run_timestamps_round_trip_as_utc(db_session: Session):
+    corridor = Corridor(code=f"C-{uuid.uuid4().hex[:6]}", name="UTC Test", is_demo=True)
+    db_session.add(corridor)
+    db_session.flush()
+
+    start = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
+    end = datetime(2026, 1, 1, 13, 0, tzinfo=timezone.utc)
+    run = ScheduleRun(
+        name="UTC round-trip test",
+        corridor_id=corridor.id,
+        planning_start_at=start,
+        planning_end_at=end,
+    )
+    db_session.add(run)
+    db_session.commit()
+    db_session.refresh(run)
+
+    assert run.planning_start_at == start
+    assert run.planning_end_at == end
+    assert run.planning_start_at.utcoffset().total_seconds() == 0
+    assert run.planning_end_at.utcoffset().total_seconds() == 0
+
+
 def test_insert_and_query_alert(db_session: Session):
     """Verify Alert creation with valid category, severity, and status (Decision D-07)."""
     corr = Corridor(code=f"C-{uuid.uuid4().hex[:6]}", name="C", is_demo=True)

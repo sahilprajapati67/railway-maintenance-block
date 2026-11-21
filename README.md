@@ -60,9 +60,9 @@ uvicorn app.main:app --reload --port 8000
 
 ### Demo User Accounts (Demo / Academic Simulation Only)
 All demo accounts use password: `railsync_demo_2026`
-- **Chief Controller / Planner**: `planner@railsync.demo` (Role: `CHIEF_CONTROLLER`)
-- **Station Master / Reviewer**: `reviewer@railsync.demo` (Role: `STATION_MASTER`)
-- **Maintenance Coordinator**: `coordinator@railsync.demo` (Role: `MAINTENANCE_COORDINATOR`)
+- **Planner**: `planner@railsync.demo` (Role: `PLANNER`)
+- **Reviewer**: `reviewer@railsync.demo` (Role: `REVIEWER`)
+- **Department Coordinator**: `coordinator@railsync.demo` (Role: `DEPARTMENT_COORDINATOR`)
 - **System Administrator**: `admin@railsync.demo` (Role: `ADMIN`)
 
 ### Step 5: Frontend Setup

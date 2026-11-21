@@ -154,7 +154,8 @@ movement. - Do not make drag/drop appear to save unless server confirms.
 
 Conflict categories: - Train occupancy overlap. - Track section
 overlap. - Crew/resource over-allocation. - Duration/window mismatch. -
-Missing route/traffic data. - Incompatible departmental task pairing.
+Missing route/traffic data. - Incompatible departmental task pairing. -
+Objective trade-off.
 
 Each conflict should show: - Severity. - Affected train/task/section. -
 Time range. - Explanation. - Suggested resolution (heuristic, not

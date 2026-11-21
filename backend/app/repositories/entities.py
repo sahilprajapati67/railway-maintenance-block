@@ -9,9 +9,10 @@ Repositories for:
 """
 
 import uuid
+from datetime import datetime
 from typing import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.entities import (
@@ -100,24 +101,61 @@ class MaintenanceTaskRepository(BaseRepository[MaintenanceTask]):
         stmt = select(MaintenanceTask).where(MaintenanceTask.task_code == task_code)
         return self.db.execute(stmt).scalars().first()
 
+    def get_by_id(self, task_id: uuid.UUID) -> MaintenanceTask | None:
+        return self.db.get(MaintenanceTask, task_id)
+
+    def get_by_external_reference(self, external_reference: str) -> MaintenanceTask | None:
+        stmt = select(MaintenanceTask).where(
+            MaintenanceTask.external_reference == external_reference
+        )
+        return self.db.execute(stmt).scalars().first()
+
     def list_filtered(
         self,
         department_id: uuid.UUID | None = None,
-        section_id: uuid.UUID | None = None,
         status: str | None = None,
+        severity: str | None = None,
+        section_id: uuid.UUID | None = None,
+        asset_id: uuid.UUID | None = None,
+        due_before: datetime | None = None,
+        due_after: datetime | None = None,
+        search: str | None = None,
+        sort: str = "due_at",
         skip: int = 0,
-        limit: int = 50,
-    ) -> Sequence[MaintenanceTask]:
+        limit: int = 20,
+    ) -> tuple[list[MaintenanceTask], int]:
         stmt = select(MaintenanceTask)
         if department_id:
             stmt = stmt.where(MaintenanceTask.department_id == department_id)
-        if section_id:
-            stmt = stmt.where(MaintenanceTask.section_id == section_id)
         if status:
             stmt = stmt.where(MaintenanceTask.status == status)
-        stmt = stmt.offset(skip).limit(limit)
-        return self.db.execute(stmt).scalars().all()
+        if severity:
+            stmt = stmt.where(MaintenanceTask.severity == severity)
+        if section_id:
+            stmt = stmt.where(MaintenanceTask.section_id == section_id)
+        if asset_id:
+            stmt = stmt.where(MaintenanceTask.asset_id == asset_id)
+        if due_before:
+            stmt = stmt.where(MaintenanceTask.due_at <= due_before)
+        if due_after:
+            stmt = stmt.where(MaintenanceTask.due_at >= due_after)
+        if search:
+            pattern = f"%{search}%"
+            stmt = stmt.where(
+                MaintenanceTask.task_code.ilike(pattern)
+                | MaintenanceTask.title.ilike(pattern)
+            )
 
+        total = self.db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+        sort_columns = {
+            "due_at": MaintenanceTask.due_at,
+            "severity": MaintenanceTask.severity,
+            "reported_at": MaintenanceTask.reported_at,
+        }
+        sort_column = sort_columns.get(sort, MaintenanceTask.due_at)
+        stmt = stmt.order_by(sort_column.asc().nulls_last()).offset(skip).limit(limit)
+        items = list(self.db.execute(stmt).scalars().all())
+        return items, total
 
 class AssetRepository(BaseRepository[Asset]):
     def __init__(self, db: Session) -> None:

@@ -53,12 +53,26 @@ def seed_database(db: Session) -> dict:
     # 1. Departments
     dept_map = {}
     dept_specs = [
-        ("ENG", "Civil & Permanent Way Engineering", "Maintains track bed, rails, bridges, and right-of-way"),
-        ("TRD", "Traction Distribution", "Maintains overhead 25kV electric equipment, masts, and substations"),
-        ("SNT", "Signalling & Telecommunications", "Maintains interlocking, point machines, track circuits, and signals"),
+        (
+            "ENG",
+            "Civil & Permanent Way Engineering",
+            "Maintains track bed, rails, bridges, and right-of-way",
+        ),
+        (
+            "TRD",
+            "Traction Distribution",
+            "Maintains overhead 25kV electric equipment, masts, and substations",
+        ),
+        (
+            "SNT",
+            "Signalling & Telecommunications",
+            "Maintains interlocking, point machines, track circuits, and signals",
+        ),
     ]
     for code, name, desc in dept_specs:
-        dept = db.execute(select(Department).where(Department.code == code)).scalar_one_or_none()
+        dept = db.execute(
+            select(Department).where(Department.code == code)
+        ).scalar_one_or_none()
         if not dept:
             dept = Department(code=code, name=name, description=desc)
             db.add(dept)
@@ -70,8 +84,18 @@ def seed_database(db: Session) -> dict:
     demo_pw = get_password_hash("railsync_demo_2026")
     user_specs = [
         ("admin@railsync.demo", "System Administrator", "ADMIN", dept_map["ENG"].id),
-        ("planner@railsync.demo", "Chief Section Planner", "PLANNER", dept_map["ENG"].id),
-        ("coordinator@railsync.demo", "TRD Area Coordinator", "DEPARTMENT_COORDINATOR", dept_map["TRD"].id),
+        (
+            "planner@railsync.demo",
+            "Chief Section Planner",
+            "PLANNER",
+            dept_map["ENG"].id,
+        ),
+        (
+            "coordinator@railsync.demo",
+            "TRD Area Coordinator",
+            "DEPARTMENT_COORDINATOR",
+            dept_map["TRD"].id,
+        ),
         ("reviewer@railsync.demo", "Operating Review Officer", "REVIEWER", None),
     ]
     users = []
@@ -95,7 +119,9 @@ def seed_database(db: Session) -> dict:
     with open(geojson_path, "r", encoding="utf-8") as f:
         corridor_data = json.load(f)
 
-    corridor = db.execute(select(Corridor).where(Corridor.code == corridor_data["corridor_code"])).scalar_one_or_none()
+    corridor = db.execute(
+        select(Corridor).where(Corridor.code == corridor_data["corridor_code"])
+    ).scalar_one_or_none()
     if not corridor:
         corridor = Corridor(
             code=corridor_data["corridor_code"],
@@ -116,7 +142,9 @@ def seed_database(db: Session) -> dict:
         if feat["properties"].get("feature_type") == "station":
             p = feat["properties"]
             coords = feat["geometry"]["coordinates"]
-            sta = db.execute(select(Station).where(Station.code == p["station_code"])).scalar_one_or_none()
+            sta = db.execute(
+                select(Station).where(Station.code == p["station_code"])
+            ).scalar_one_or_none()
             if not sta:
                 sta = Station(
                     code=p["station_code"],
@@ -138,7 +166,11 @@ def seed_database(db: Session) -> dict:
     for feat in corridor_data["features"]:
         if feat["properties"].get("feature_type") == "track_section":
             p = feat["properties"]
-            sec = db.execute(select(RailwaySection).where(RailwaySection.section_code == p["section_code"])).scalar_one_or_none()
+            sec = db.execute(
+                select(RailwaySection).where(
+                    RailwaySection.section_code == p["section_code"]
+                )
+            ).scalar_one_or_none()
             if not sec:
                 sec = RailwaySection(
                     corridor_id=corridor.id,
@@ -158,14 +190,17 @@ def seed_database(db: Session) -> dict:
             section_map[p["section_code"]] = sec
 
     # 4. Routes (Main Trunk Route + Loop Route)
-    route_main = db.execute(select(Route).where(Route.code == "ROUTE-MAIN")).scalar_one_or_none()
+    route_main = db.execute(
+        select(Route).where(Route.code == "ROUTE-MAIN")
+    ).scalar_one_or_none()
     if not route_main:
         route_main = Route(
             code="ROUTE-MAIN",
             name="Main Trunk Express Line",
             corridor_id=corridor.id,
             total_distance_km=sum(
-                section_map[s].distance_km for s in ["SEC-01", "SEC-02", "SEC-03", "SEC-04", "SEC-05"]
+                section_map[s].distance_km
+                for s in ["SEC-01", "SEC-02", "SEC-03", "SEC-04", "SEC-05"]
             ),
             data_source_type="SIMULATED",
         )
@@ -195,19 +230,24 @@ def seed_database(db: Session) -> dict:
                     station_id=station_map[st_code].id,
                     sequence_no=i + 1,
                     arrival_offset_minutes=i * 20 if i > 0 else 0,
-                    departure_offset_minutes=i * 20 + 2 if i < len(main_stations) - 1 else None,
+                    departure_offset_minutes=i * 20 + 2
+                    if i < len(main_stations) - 1
+                    else None,
                 )
             )
         db.flush()
 
-    route_loop = db.execute(select(Route).where(Route.code == "ROUTE-LOOP")).scalar_one_or_none()
+    route_loop = db.execute(
+        select(Route).where(Route.code == "ROUTE-LOOP")
+    ).scalar_one_or_none()
     if not route_loop:
         route_loop = Route(
             code="ROUTE-LOOP",
             name="Vindhya Loop Route",
             corridor_id=corridor.id,
             total_distance_km=sum(
-                section_map[s].distance_km for s in ["SEC-01", "SEC-02", "SEC-06", "SEC-07", "SEC-08", "SEC-05"]
+                section_map[s].distance_km
+                for s in ["SEC-01", "SEC-02", "SEC-06", "SEC-07", "SEC-08", "SEC-05"]
             ),
             data_source_type="SIMULATED",
         )
@@ -215,7 +255,15 @@ def seed_database(db: Session) -> dict:
         db.flush()
 
         loop_sections = ["SEC-01", "SEC-02", "SEC-06", "SEC-07", "SEC-08", "SEC-05"]
-        loop_stations = ["STA-01", "STA-02", "STA-03", "STA-07", "STA-08", "STA-05", "STA-06"]
+        loop_stations = [
+            "STA-01",
+            "STA-02",
+            "STA-03",
+            "STA-07",
+            "STA-08",
+            "STA-05",
+            "STA-06",
+        ]
         for i, s_code in enumerate(loop_sections):
             sec = section_map[s_code]
             db.add(
@@ -237,7 +285,9 @@ def seed_database(db: Session) -> dict:
                     station_id=station_map[st_code].id,
                     sequence_no=i + 1,
                     arrival_offset_minutes=i * 25 if i > 0 else 0,
-                    departure_offset_minutes=i * 25 + 3 if i < len(loop_stations) - 1 else None,
+                    departure_offset_minutes=i * 25 + 3
+                    if i < len(loop_stations) - 1
+                    else None,
                 )
             )
         db.flush()
@@ -252,7 +302,9 @@ def seed_database(db: Session) -> dict:
             if not coordinates:
                 coordinates.extend(section_coordinates)
             else:
-                coordinates.extend(section_coordinates[1:] if section_coordinates else [])
+                coordinates.extend(
+                    section_coordinates[1:] if section_coordinates else []
+                )
         return {"type": "LineString", "coordinates": coordinates}
 
     route_main.geometry = route_geometry(
@@ -270,7 +322,9 @@ def seed_database(db: Session) -> dict:
     now = datetime.now(timezone.utc).replace(hour=8, minute=0, second=0, microsecond=0)
     for i in range(1, 11):
         num = f"DEMO-{12000 + i}"
-        t = db.execute(select(Train).where(Train.train_number == num)).scalar_one_or_none()
+        t = db.execute(
+            select(Train).where(Train.train_number == num)
+        ).scalar_one_or_none()
         if not t:
             t_type = train_types[i % len(train_types)]
             t = Train(
@@ -321,7 +375,9 @@ def seed_database(db: Session) -> dict:
     for s_code, sec in section_map.items():
         for at in asset_types:
             a_code = f"AST-{sec.section_code}-{at}"
-            ast = db.execute(select(Asset).where(Asset.asset_code == a_code)).scalar_one_or_none()
+            ast = db.execute(
+                select(Asset).where(Asset.asset_code == a_code)
+            ).scalar_one_or_none()
             if not ast:
                 ast = Asset(
                     asset_code=a_code,
@@ -339,13 +395,39 @@ def seed_database(db: Session) -> dict:
 
     # 7. Resources (4 resources: CREW & EQUIPMENT)
     res_specs = [
-        ("CREW-ENG-01", "Civil Gang North (12 Trackmen)", "CREW", dept_map["ENG"].id, ["TRACK_TAMPING", "RAIL_WELDING"]),
-        ("MACH-ENG-01", "Ballast Regulator Machine", "EQUIPMENT", dept_map["ENG"].id, ["BALLAST_TAMPING"]),
-        ("CREW-TRD-01", "OHE Tower Wagon & Linemen", "CREW", dept_map["TRD"].id, ["OHE_ISOLATION", "CANTILEVER_ADJUST"]),
-        ("CREW-SNT-01", "Signalling Inspection Squad", "CREW", dept_map["SNT"].id, ["POINT_MACHINE_OVERHAUL", "AXLE_COUNTER_TEST"]),
+        (
+            "CREW-ENG-01",
+            "Civil Gang North (12 Trackmen)",
+            "CREW",
+            dept_map["ENG"].id,
+            ["TRACK_TAMPING", "RAIL_WELDING", "BRIDGE_MAINTENANCE"],
+        ),
+        (
+            "MACH-ENG-01",
+            "Ballast Regulator Machine",
+            "EQUIPMENT",
+            dept_map["ENG"].id,
+            ["BALLAST_TAMPING_MACHINE"],
+        ),
+        (
+            "CREW-TRD-01",
+            "OHE Tower Wagon & Linemen",
+            "CREW",
+            dept_map["TRD"].id,
+            ["OHE_ISOLATION", "CANTILEVER_ADJUST"],
+        ),
+        (
+            "CREW-SNT-01",
+            "Signalling Inspection Squad",
+            "CREW",
+            dept_map["SNT"].id,
+            ["POINT_MACHINE_OVERHAUL", "AXLE_COUNTER_TEST"],
+        ),
     ]
     for r_code, r_name, r_type, d_id, skills in res_specs:
-        res = db.execute(select(Resource).where(Resource.resource_code == r_code)).scalar_one_or_none()
+        res = db.execute(
+            select(Resource).where(Resource.resource_code == r_code)
+        ).scalar_one_or_none()
         if not res:
             res = Resource(
                 resource_code=r_code,
@@ -358,53 +440,358 @@ def seed_database(db: Session) -> dict:
             )
             db.add(res)
             db.flush()
-
-            db.add(
-                ResourceAvailability(
-                    resource_id=res.id,
-                    available_from=now - timedelta(hours=2),
-                    available_to=now + timedelta(hours=24),
-                    availability_status="AVAILABLE",
-                )
+        else:
+            res.skills = skills
+        availability = db.execute(
+            select(ResourceAvailability).where(
+                ResourceAvailability.resource_id == res.id,
+                ResourceAvailability.availability_status == "AVAILABLE",
             )
+        ).scalar_one_or_none()
+        if availability is None:
+            availability = ResourceAvailability(resource_id=res.id)
+            db.add(availability)
+        availability.available_from = now - timedelta(
+            hours=4 if r_code in {"CREW-ENG-01", "CREW-TRD-01"} else 2
+        )
+        availability.available_to = now + timedelta(hours=24)
+        availability.availability_status = "AVAILABLE"
     db.flush()
 
     # 8. Maintenance Tasks (25 tasks across ENG, TRD, SNT)
     task_specs = [
-        ("Routine Track Tamping", dept_map["ENG"], "SEC-01", "TRACK", "MEDIUM", "ROUTINE", 120, 48, "COMPAT-SEC01-PAIR"),
-        ("OHE Tension Wire Adjustment", dept_map["TRD"], "SEC-01", "OHE", "HIGH", "SOON", 90, 36, "COMPAT-SEC01-PAIR"),
-        ("Point Machine Lubrication", dept_map["SNT"], "SEC-02", "SIGNAL", "LOW", "ROUTINE", 60, 72, "COMPAT-SEC02-PAIR"),
-        ("Insulated Rail Joint Replacement", dept_map["ENG"], "SEC-02", "TRACK", "HIGH", "SOON", 60, 40, "COMPAT-SEC02-PAIR"),
-        ("Critical Rail Fracture Ultrasonic Check", dept_map["ENG"], "SEC-03", "TRACK", "CRITICAL", "IMMEDIATE", 150, -12, None),
-        ("Bridge Bearing Greasing", dept_map["ENG"], "SEC-04", "BRIDGE", "HIGH", "SOON", 180, 24, None),
-        ("Substation Transformer Testing", dept_map["TRD"], "SEC-05", "OHE", "MEDIUM", "ROUTINE", 120, 60, None),
-        ("Track Circuit Relay Recalibration", dept_map["SNT"], "SEC-03", "TRACK_CIRCUIT", "CRITICAL", "URGENT", 90, 8, None),
-        ("Turnout Diamond Crossing Renewal", dept_map["ENG"], "SEC-06", "TRACK", "HIGH", "URGENT", 240, 16, None),
-        ("Cantilever Mast Corrosion Treatment", dept_map["TRD"], "SEC-07", "OHE", "LOW", "ROUTINE", 120, 120, None),
-        ("Axle Counter Sensor Replacement", dept_map["SNT"], "SEC-08", "SIGNAL", "HIGH", "SOON", 75, 30, None),
-        ("Ballast Cleaning Machine Run", dept_map["ENG"], "SEC-05", "TRACK", "MEDIUM", "SOON", 300, 48, None),
-        ("Dropper Wire Replacement", dept_map["TRD"], "SEC-02", "OHE", "LOW", "ROUTINE", 60, 96, None),
-        ("Signal Lens & LED Matrix Check", dept_map["SNT"], "SEC-01", "SIGNAL", "LOW", "ROUTINE", 45, 100, None),
-        ("Flash Butt Weld Repair", dept_map["ENG"], "SEC-07", "TRACK", "CRITICAL", "IMMEDIATE", 120, -4, None),
-        ("Emergency S&T Cable Fault Rectification", dept_map["SNT"], "SEC-04", "SIGNAL", "CRITICAL", "IMMEDIATE", 180, -2, None),
-        ("OHE Insulator Power Wash", dept_map["TRD"], "SEC-06", "OHE", "MEDIUM", "ROUTINE", 90, 50, None),
-        ("Track Alignment Sleeper Packing", dept_map["ENG"], "SEC-08", "TRACK", "HIGH", "SOON", 120, 36, None),
-        ("Signal Interlocking Logic Sanity Run", dept_map["SNT"], "SEC-05", "SIGNAL", "MEDIUM", "ROUTINE", 60, 80, None),
-        ("Neutral Section Assembly Overhaul", dept_map["TRD"], "SEC-03", "OHE", "HIGH", "URGENT", 150, 14, None),
-        ("Track Scour Mitigation near Bridge", dept_map["ENG"], "SEC-04", "BRIDGE", "CRITICAL", "URGENT", 180, 10, None),
-        ("Audio Frequency Track Circuit Audit", dept_map["SNT"], "SEC-06", "TRACK_CIRCUIT", "LOW", "ROUTINE", 90, 120, None),
-        ("Section Insulator Contact Strip Check", dept_map["TRD"], "SEC-08", "OHE", "MEDIUM", "ROUTINE", 60, 70, None),
-        ("High-Speed Curve Realignment", dept_map["ENG"], "SEC-02", "TRACK", "HIGH", "SOON", 180, 32, None),
-        ("Level Crossing Gate Lock Replacement", dept_map["SNT"], "SEC-07", "SIGNAL", "HIGH", "URGENT", 100, 18, None),
+        (
+            "Routine Track Tamping",
+            dept_map["ENG"],
+            "SEC-01",
+            "TRACK",
+            "MEDIUM",
+            "ROUTINE",
+            120,
+            48,
+            "COMPAT-SEC01-PAIR",
+        ),
+        (
+            "OHE Tension Wire Adjustment",
+            dept_map["TRD"],
+            "SEC-01",
+            "OHE",
+            "HIGH",
+            "SOON",
+            90,
+            36,
+            "COMPAT-SEC01-PAIR",
+        ),
+        (
+            "Point Machine Lubrication",
+            dept_map["SNT"],
+            "SEC-02",
+            "SIGNAL",
+            "LOW",
+            "ROUTINE",
+            60,
+            72,
+            "COMPAT-SEC02-PAIR",
+        ),
+        (
+            "Insulated Rail Joint Replacement",
+            dept_map["ENG"],
+            "SEC-02",
+            "TRACK",
+            "HIGH",
+            "SOON",
+            60,
+            40,
+            "COMPAT-SEC02-PAIR",
+        ),
+        (
+            "Critical Rail Fracture Ultrasonic Check",
+            dept_map["ENG"],
+            "SEC-03",
+            "TRACK",
+            "CRITICAL",
+            "IMMEDIATE",
+            150,
+            -12,
+            None,
+        ),
+        (
+            "Bridge Bearing Greasing",
+            dept_map["ENG"],
+            "SEC-04",
+            "BRIDGE",
+            "HIGH",
+            "SOON",
+            180,
+            24,
+            None,
+        ),
+        (
+            "Substation Transformer Testing",
+            dept_map["TRD"],
+            "SEC-05",
+            "OHE",
+            "MEDIUM",
+            "ROUTINE",
+            120,
+            60,
+            None,
+        ),
+        (
+            "Track Circuit Relay Recalibration",
+            dept_map["SNT"],
+            "SEC-03",
+            "TRACK_CIRCUIT",
+            "CRITICAL",
+            "URGENT",
+            90,
+            8,
+            None,
+        ),
+        (
+            "Turnout Diamond Crossing Renewal",
+            dept_map["ENG"],
+            "SEC-06",
+            "TRACK",
+            "HIGH",
+            "URGENT",
+            240,
+            16,
+            None,
+        ),
+        (
+            "Cantilever Mast Corrosion Treatment",
+            dept_map["TRD"],
+            "SEC-07",
+            "OHE",
+            "LOW",
+            "ROUTINE",
+            120,
+            120,
+            None,
+        ),
+        (
+            "Axle Counter Sensor Replacement",
+            dept_map["SNT"],
+            "SEC-08",
+            "SIGNAL",
+            "HIGH",
+            "SOON",
+            75,
+            30,
+            None,
+        ),
+        (
+            "Ballast Cleaning Machine Run",
+            dept_map["ENG"],
+            "SEC-05",
+            "TRACK",
+            "MEDIUM",
+            "SOON",
+            300,
+            48,
+            None,
+        ),
+        (
+            "Dropper Wire Replacement",
+            dept_map["TRD"],
+            "SEC-02",
+            "OHE",
+            "LOW",
+            "ROUTINE",
+            60,
+            96,
+            None,
+        ),
+        (
+            "Signal Lens & LED Matrix Check",
+            dept_map["SNT"],
+            "SEC-01",
+            "SIGNAL",
+            "LOW",
+            "ROUTINE",
+            45,
+            100,
+            None,
+        ),
+        (
+            "Flash Butt Weld Repair",
+            dept_map["ENG"],
+            "SEC-07",
+            "TRACK",
+            "CRITICAL",
+            "IMMEDIATE",
+            120,
+            -4,
+            None,
+        ),
+        (
+            "Emergency S&T Cable Fault Rectification",
+            dept_map["SNT"],
+            "SEC-04",
+            "SIGNAL",
+            "CRITICAL",
+            "IMMEDIATE",
+            180,
+            -2,
+            None,
+        ),
+        (
+            "OHE Insulator Power Wash",
+            dept_map["TRD"],
+            "SEC-06",
+            "OHE",
+            "MEDIUM",
+            "ROUTINE",
+            90,
+            50,
+            None,
+        ),
+        (
+            "Track Alignment Sleeper Packing",
+            dept_map["ENG"],
+            "SEC-08",
+            "TRACK",
+            "HIGH",
+            "SOON",
+            120,
+            36,
+            None,
+        ),
+        (
+            "Signal Interlocking Logic Sanity Run",
+            dept_map["SNT"],
+            "SEC-05",
+            "SIGNAL",
+            "MEDIUM",
+            "ROUTINE",
+            60,
+            80,
+            None,
+        ),
+        (
+            "Neutral Section Assembly Overhaul",
+            dept_map["TRD"],
+            "SEC-03",
+            "OHE",
+            "HIGH",
+            "URGENT",
+            150,
+            14,
+            None,
+        ),
+        (
+            "Track Scour Mitigation near Bridge",
+            dept_map["ENG"],
+            "SEC-04",
+            "BRIDGE",
+            "CRITICAL",
+            "URGENT",
+            180,
+            10,
+            None,
+        ),
+        (
+            "Audio Frequency Track Circuit Audit",
+            dept_map["SNT"],
+            "SEC-06",
+            "TRACK_CIRCUIT",
+            "LOW",
+            "ROUTINE",
+            90,
+            120,
+            None,
+        ),
+        (
+            "Section Insulator Contact Strip Check",
+            dept_map["TRD"],
+            "SEC-08",
+            "OHE",
+            "MEDIUM",
+            "ROUTINE",
+            60,
+            70,
+            None,
+        ),
+        (
+            "High-Speed Curve Realignment",
+            dept_map["ENG"],
+            "SEC-02",
+            "TRACK",
+            "HIGH",
+            "SOON",
+            180,
+            32,
+            None,
+        ),
+        (
+            "Level Crossing Gate Lock Replacement",
+            dept_map["SNT"],
+            "SEC-07",
+            "SIGNAL",
+            "HIGH",
+            "URGENT",
+            100,
+            18,
+            None,
+        ),
     ]
 
-    for idx, (title, dept, sec_code, a_type, sev, urg, dur, due_off, compat) in enumerate(task_specs):
+    for idx, (
+        title,
+        dept,
+        sec_code,
+        a_type,
+        sev,
+        urg,
+        dur,
+        due_off,
+        compat,
+    ) in enumerate(task_specs):
         t_code = f"TSK-2026-{100 + idx}"
-        tsk = db.execute(select(MaintenanceTask).where(MaintenanceTask.task_code == t_code)).scalar_one_or_none()
+        tsk = db.execute(
+            select(MaintenanceTask).where(MaintenanceTask.task_code == t_code)
+        ).scalar_one_or_none()
+        sec = section_map[sec_code]
+        ast = next(
+            (a for a in assets if a.section_id == sec.id and a.asset_type == a_type),
+            assets[0],
+        )
+        due_dt = now + timedelta(hours=due_off)
+        required_skill = {
+            ("ENG", "TRACK"): (
+                "RAIL_WELDING"
+                if any(word in title.lower() for word in ("weld", "fracture", "joint"))
+                else "TRACK_TAMPING"
+            ),
+            ("ENG", "BRIDGE"): "BRIDGE_MAINTENANCE",
+            ("TRD", "OHE"): (
+                "CANTILEVER_ADJUST"
+                if any(word in title.lower() for word in ("mast", "cantilever"))
+                else "OHE_ISOLATION"
+            ),
+            ("SNT", "SIGNAL"): (
+                "AXLE_COUNTER_TEST"
+                if "counter" in title.lower()
+                else "POINT_MACHINE_OVERHAUL"
+            ),
+            ("SNT", "TRACK_CIRCUIT"): "AXLE_COUNTER_TEST",
+        }[(dept.code, a_type)]
+        required_equipment = (
+            ["BALLAST_TAMPING_MACHINE"]
+            if title == "Ballast Cleaning Machine Run"
+            else []
+        )
+        if title == "Ballast Cleaning Machine Run":
+            window_start = now + timedelta(hours=1)
+            window_end = now + timedelta(hours=5)
+        elif title in {"Routine Track Tamping", "OHE Tension Wire Adjustment"}:
+            window_start = now - timedelta(hours=4)
+            window_end = now - timedelta(hours=2)
+        else:
+            window_start = None
+            window_end = None
         if not tsk:
-            sec = section_map[sec_code]
-            ast = next((a for a in assets if a.section_id == sec.id and a.asset_type == a_type), assets[0])
-            due_dt = now + timedelta(hours=due_off)
             tsk = MaintenanceTask(
                 task_code=t_code,
                 title=title,
@@ -419,11 +806,18 @@ def seed_database(db: Session) -> dict:
                 due_at=due_dt,
                 reported_at=now - timedelta(days=2),
                 compatible_group_key=compat,
-                required_skills=[f"{a_type}_MAINTENANCE"],
-                required_equipment=["STANDARD_TOOLKIT"],
+                required_skills=[required_skill],
+                required_equipment=required_equipment,
+                earliest_start_at=window_start,
+                latest_finish_at=window_end,
                 data_source_type="SIMULATED",
             )
             db.add(tsk)
+        else:
+            tsk.required_skills = [required_skill]
+            tsk.required_equipment = required_equipment
+            tsk.earliest_start_at = window_start
+            tsk.latest_finish_at = window_end
     db.flush()
 
     # 9. Maintenance Blocks
@@ -433,7 +827,9 @@ def seed_database(db: Session) -> dict:
         ("BLK-SEC03-NIGHT", "SEC-03", 14, 18, "PROPOSED", "PROPOSED"),
     ]
     for b_code, sec_code, s_off, e_off, b_type, b_status in block_specs:
-        blk = db.execute(select(MaintenanceBlock).where(MaintenanceBlock.block_code == b_code)).scalar_one_or_none()
+        blk = db.execute(
+            select(MaintenanceBlock).where(MaintenanceBlock.block_code == b_code)
+        ).scalar_one_or_none()
         if not blk:
             db.add(
                 MaintenanceBlock(
@@ -449,15 +845,89 @@ def seed_database(db: Session) -> dict:
     db.flush()
 
     # 10. The 5 Simulation Scenarios
+    shared_department_pairs = [["ENG", "SNT"], ["ENG", "TRD"]]
+    cross_department_pairs = [["ENG", "TRD"]]
     scen_specs = [
-        ("normal_operations", "Clear traffic conditions with standard headway and nominal dwell times.", 42, 1.0, True, {"traffic_density": "NORMAL", "weather": "CLEAR"}),
-        ("peak_traffic", "High density commuter and express service overlap across main trunk sections.", 101, 2.0, False, {"traffic_density": "HIGH", "headway_reduction_pct": 20}),
-        ("train_delay_disruption", "Up express train delayed by 45 minutes impacting candidate blocks on SEC-03.", 202, 1.0, False, {"delayed_train_run": "DEMO-12004", "delay_minutes": 45}),
-        ("resource_shortage", "Civil gang crew unavailable due to unscheduled emergency relocation.", 303, 1.0, False, {"unavailable_resources": ["CREW-ENG-01"]}),
-        ("cross_department_shared_block", "Coordinated maintenance window combining ENG track packing and TRD OHE inspection on SEC-01.", 404, 1.0, False, {"shared_blocks": ["BLK-SEC01-MORNING"], "allowed_departments": ["ENG", "TRD"]}),
+        (
+            "normal_operations",
+            "SIMULATED normal traffic with schedulable maintenance resources.",
+            42,
+            1.0,
+            True,
+            {
+                "seed_pack_version": 1,
+                "traffic_density": "NORMAL",
+                "travel_time_multiplier": 1.0,
+                "train_delay_overrides": {},
+                "unavailable_resource_codes": [],
+                "compatible_department_pairs": shared_department_pairs,
+            },
+        ),
+        (
+            "peak_traffic",
+            "SIMULATED high traffic with longer section occupancy intervals.",
+            101,
+            2.0,
+            False,
+            {
+                "seed_pack_version": 1,
+                "traffic_density": "HIGH",
+                "travel_time_multiplier": 1.5,
+                "train_delay_overrides": {},
+                "unavailable_resource_codes": [],
+                "compatible_department_pairs": shared_department_pairs,
+            },
+        ),
+        (
+            "train_delay_disruption",
+            "A SIMULATED 45-minute delay on DEMO-12004 changes section windows.",
+            202,
+            1.0,
+            False,
+            {
+                "seed_pack_version": 1,
+                "traffic_density": "NORMAL",
+                "travel_time_multiplier": 1.0,
+                "train_delay_overrides": {"DEMO-12004": 45},
+                "unavailable_resource_codes": [],
+                "compatible_department_pairs": shared_department_pairs,
+            },
+        ),
+        (
+            "resource_shortage",
+            "SIMULATED emergency relocation makes the TRD crew unavailable.",
+            303,
+            1.0,
+            False,
+            {
+                "seed_pack_version": 1,
+                "traffic_density": "NORMAL",
+                "travel_time_multiplier": 1.0,
+                "train_delay_overrides": {},
+                "unavailable_resource_codes": ["CREW-TRD-01"],
+                "compatible_department_pairs": shared_department_pairs,
+            },
+        ),
+        (
+            "cross_department_shared_block",
+            "SIMULATED coordinated ENG and TRD maintenance on a shared section.",
+            404,
+            1.0,
+            False,
+            {
+                "seed_pack_version": 1,
+                "traffic_density": "NORMAL",
+                "travel_time_multiplier": 1.0,
+                "train_delay_overrides": {},
+                "unavailable_resource_codes": [],
+                "compatible_department_pairs": cross_department_pairs,
+            },
+        ),
     ]
     for name, desc, seed, mult, active, cfg in scen_specs:
-        scen = db.execute(select(SimulationScenario).where(SimulationScenario.name == name)).scalar_one_or_none()
+        scen = db.execute(
+            select(SimulationScenario).where(SimulationScenario.name == name)
+        ).scalar_one_or_none()
         if not scen:
             db.add(
                 SimulationScenario(

@@ -49,13 +49,19 @@ class Department(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         ),
     )
 
-    code: Mapped[str] = mapped_column(String(10), unique=True, nullable=False)  # ENG, TRD, SNT
+    code: Mapped[str] = mapped_column(
+        String(10), unique=True, nullable=False
+    )  # ENG, TRD, SNT
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     users: Mapped[list["User"]] = relationship("User", back_populates="department")
-    tasks: Mapped[list["MaintenanceTask"]] = relationship("MaintenanceTask", back_populates="department")
-    resources: Mapped[list["Resource"]] = relationship("Resource", back_populates="department")
+    tasks: Mapped[list["MaintenanceTask"]] = relationship(
+        "MaintenanceTask", back_populates="department"
+    )
+    resources: Mapped[list["Resource"]] = relationship(
+        "Resource", back_populates="department"
+    )
 
 
 class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -67,18 +73,30 @@ class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         ),
     )
 
-    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    email: Mapped[str] = mapped_column(
+        String(255), unique=True, nullable=False, index=True
+    )
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     full_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
-    role: Mapped[str] = mapped_column(String(30), nullable=False)  # ADMIN, PLANNER, DEPARTMENT_COORDINATOR, REVIEWER
+    role: Mapped[str] = mapped_column(
+        String(30), nullable=False
+    )  # ADMIN, PLANNER, DEPARTMENT_COORDINATOR, REVIEWER
     department_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("departments.id", ondelete="SET NULL"), nullable=True
+        UUID(as_uuid=True),
+        ForeignKey("departments.id", ondelete="SET NULL"),
+        nullable=True,
     )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
-    department: Mapped[Department | None] = relationship("Department", back_populates="users")
-    approvals: Mapped[list["Approval"]] = relationship("Approval", back_populates="reviewer")
-    created_schedules: Mapped[list["ScheduleRun"]] = relationship("ScheduleRun", back_populates="creator")
+    department: Mapped[Department | None] = relationship(
+        "Department", back_populates="users"
+    )
+    approvals: Mapped[list["Approval"]] = relationship(
+        "Approval", back_populates="reviewer"
+    )
+    created_schedules: Mapped[list["ScheduleRun"]] = relationship(
+        "ScheduleRun", back_populates="creator"
+    )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -95,7 +113,9 @@ class Station(Base, UUIDPrimaryKeyMixin, TimestampMixin, ProvenanceMixin):
         ),
     )
 
-    code: Mapped[str] = mapped_column(String(20), unique=True, nullable=False, index=True)
+    code: Mapped[str] = mapped_column(
+        String(20), unique=True, nullable=False, index=True
+    )
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     latitude: Mapped[float] = mapped_column(Float, nullable=False)
     longitude: Mapped[float] = mapped_column(Float, nullable=False)
@@ -103,10 +123,14 @@ class Station(Base, UUIDPrimaryKeyMixin, TimestampMixin, ProvenanceMixin):
     division_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
     from_sections: Mapped[list["RailwaySection"]] = relationship(
-        "RailwaySection", foreign_keys="[RailwaySection.from_station_id]", back_populates="from_station"
+        "RailwaySection",
+        foreign_keys="[RailwaySection.from_station_id]",
+        back_populates="from_station",
     )
     to_sections: Mapped[list["RailwaySection"]] = relationship(
-        "RailwaySection", foreign_keys="[RailwaySection.to_station_id]", back_populates="to_station"
+        "RailwaySection",
+        foreign_keys="[RailwaySection.to_station_id]",
+        back_populates="to_station",
     )
 
 
@@ -125,16 +149,22 @@ class Corridor(Base, UUIDPrimaryKeyMixin, TimestampMixin, ProvenanceMixin):
     region_label: Mapped[str | None] = mapped_column(String(160), nullable=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
-    sections: Mapped[list["RailwaySection"]] = relationship("RailwaySection", back_populates="corridor")
+    sections: Mapped[list["RailwaySection"]] = relationship(
+        "RailwaySection", back_populates="corridor"
+    )
     routes: Mapped[list["Route"]] = relationship("Route", back_populates="corridor")
-    schedule_runs: Mapped[list["ScheduleRun"]] = relationship("ScheduleRun", back_populates="corridor")
+    schedule_runs: Mapped[list["ScheduleRun"]] = relationship(
+        "ScheduleRun", back_populates="corridor"
+    )
     alerts: Mapped[list["Alert"]] = relationship("Alert", back_populates="corridor")
 
 
 class RailwaySection(Base, UUIDPrimaryKeyMixin, TimestampMixin, ProvenanceMixin):
     __tablename__ = "railway_sections"
     __table_args__ = (
-        UniqueConstraint("corridor_id", "section_code", name="uq_corridor_section_code"),
+        UniqueConstraint(
+            "corridor_id", "section_code", name="uq_corridor_section_code"
+        ),
         CheckConstraint(
             "status IN ('NORMAL', 'OCCUPIED', 'MAINTENANCE', 'RESTRICTED')",
             name="chk_section_status_valid",
@@ -147,13 +177,19 @@ class RailwaySection(Base, UUIDPrimaryKeyMixin, TimestampMixin, ProvenanceMixin)
     )
 
     corridor_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("corridors.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("corridors.id", ondelete="CASCADE"),
+        nullable=False,
     )
     from_station_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("stations.id", ondelete="RESTRICT"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("stations.id", ondelete="RESTRICT"),
+        nullable=False,
     )
     to_station_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("stations.id", ondelete="RESTRICT"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("stations.id", ondelete="RESTRICT"),
+        nullable=False,
     )
     section_code: Mapped[str] = mapped_column(String(50), nullable=False)
     distance_km: Mapped[float] = mapped_column(Numeric(8, 3), nullable=False)
@@ -165,10 +201,16 @@ class RailwaySection(Base, UUIDPrimaryKeyMixin, TimestampMixin, ProvenanceMixin)
     )  # NORMAL, OCCUPIED, MAINTENANCE, RESTRICTED
 
     corridor: Mapped[Corridor] = relationship("Corridor", back_populates="sections")
-    from_station: Mapped[Station] = relationship("Station", foreign_keys=[from_station_id], back_populates="from_sections")
-    to_station: Mapped[Station] = relationship("Station", foreign_keys=[to_station_id], back_populates="to_sections")
+    from_station: Mapped[Station] = relationship(
+        "Station", foreign_keys=[from_station_id], back_populates="from_sections"
+    )
+    to_station: Mapped[Station] = relationship(
+        "Station", foreign_keys=[to_station_id], back_populates="to_sections"
+    )
     assets: Mapped[list["Asset"]] = relationship("Asset", back_populates="section")
-    blocks: Mapped[list["MaintenanceBlock"]] = relationship("MaintenanceBlock", back_populates="section")
+    blocks: Mapped[list["MaintenanceBlock"]] = relationship(
+        "MaintenanceBlock", back_populates="section"
+    )
 
 
 class Asset(Base, UUIDPrimaryKeyMixin, TimestampMixin, ProvenanceMixin):
@@ -196,17 +238,31 @@ class Asset(Base, UUIDPrimaryKeyMixin, TimestampMixin, ProvenanceMixin):
     asset_type: Mapped[str] = mapped_column(String(40), nullable=False)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     section_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("railway_sections.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("railway_sections.id", ondelete="CASCADE"),
+        nullable=False,
     )
     station_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("stations.id", ondelete="SET NULL"), nullable=True
+        UUID(as_uuid=True),
+        ForeignKey("stations.id", ondelete="SET NULL"),
+        nullable=True,
     )
-    criticality: Mapped[str] = mapped_column(String(20), default="MEDIUM", nullable=False)  # LOW, MEDIUM, HIGH, CRITICAL
-    condition_score: Mapped[float | None] = mapped_column(Numeric(5, 2), nullable=True)  # 0-100 (higher = healthier per D-04)
-    last_inspected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    criticality: Mapped[str] = mapped_column(
+        String(20), default="MEDIUM", nullable=False
+    )  # LOW, MEDIUM, HIGH, CRITICAL
+    condition_score: Mapped[float | None] = mapped_column(
+        Numeric(5, 2), nullable=True
+    )  # 0-100 (higher = healthier per D-04)
+    last_inspected_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
-    section: Mapped[RailwaySection] = relationship("RailwaySection", back_populates="assets")
-    tasks: Mapped[list["MaintenanceTask"]] = relationship("MaintenanceTask", back_populates="asset")
+    section: Mapped[RailwaySection] = relationship(
+        "RailwaySection", back_populates="assets"
+    )
+    tasks: Mapped[list["MaintenanceTask"]] = relationship(
+        "MaintenanceTask", back_populates="asset"
+    )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -229,10 +285,14 @@ class Train(Base, UUIDPrimaryKeyMixin, TimestampMixin, ProvenanceMixin):
 
     train_number: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
     train_name: Mapped[str] = mapped_column(String(160), nullable=False)
-    train_type: Mapped[str] = mapped_column(String(40), nullable=False)  # EXPRESS, PASSENGER, SUBURBAN, GOODS, DEMO
+    train_type: Mapped[str] = mapped_column(
+        String(40), nullable=False
+    )  # EXPRESS, PASSENGER, SUBURBAN, GOODS, DEMO
     is_simulated: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
-    train_runs: Mapped[list["TrainRun"]] = relationship("TrainRun", back_populates="train")
+    train_runs: Mapped[list["TrainRun"]] = relationship(
+        "TrainRun", back_populates="train"
+    )
 
 
 class Route(Base, UUIDPrimaryKeyMixin, TimestampMixin, ProvenanceMixin):
@@ -247,15 +307,23 @@ class Route(Base, UUIDPrimaryKeyMixin, TimestampMixin, ProvenanceMixin):
     code: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     corridor_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("corridors.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("corridors.id", ondelete="CASCADE"),
+        nullable=False,
     )
     geometry: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     total_distance_km: Mapped[float] = mapped_column(Numeric(10, 3), nullable=False)
 
     corridor: Mapped[Corridor] = relationship("Corridor", back_populates="routes")
-    edges: Mapped[list["RouteEdge"]] = relationship("RouteEdge", back_populates="route", order_by="RouteEdge.sequence_no")
-    stops: Mapped[list["RouteStop"]] = relationship("RouteStop", back_populates="route", order_by="RouteStop.sequence_no")
-    train_runs: Mapped[list["TrainRun"]] = relationship("TrainRun", back_populates="route")
+    edges: Mapped[list["RouteEdge"]] = relationship(
+        "RouteEdge", back_populates="route", order_by="RouteEdge.sequence_no"
+    )
+    stops: Mapped[list["RouteStop"]] = relationship(
+        "RouteStop", back_populates="route", order_by="RouteStop.sequence_no"
+    )
+    train_runs: Mapped[list["TrainRun"]] = relationship(
+        "TrainRun", back_populates="route"
+    )
 
 
 class RouteEdge(Base, UUIDPrimaryKeyMixin):
@@ -263,7 +331,10 @@ class RouteEdge(Base, UUIDPrimaryKeyMixin):
     __table_args__ = (
         UniqueConstraint("route_id", "sequence_no", name="uq_route_edge_sequence"),
         CheckConstraint("length_m > 0", name="chk_route_edge_length_positive"),
-        CheckConstraint("direction IN ('UP', 'DOWN', 'BOTH', 'NA')", name="chk_route_edge_direction_valid"),
+        CheckConstraint(
+            "direction IN ('UP', 'DOWN', 'BOTH', 'NA')",
+            name="chk_route_edge_direction_valid",
+        ),
     )
 
     route_id: Mapped[uuid.UUID] = mapped_column(
@@ -271,35 +342,49 @@ class RouteEdge(Base, UUIDPrimaryKeyMixin):
     )
     sequence_no: Mapped[int] = mapped_column(Integer, nullable=False)
     section_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("railway_sections.id", ondelete="SET NULL"), nullable=True
+        UUID(as_uuid=True),
+        ForeignKey("railway_sections.id", ondelete="SET NULL"),
+        nullable=True,
     )
     from_station_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("stations.id", ondelete="SET NULL"), nullable=True
+        UUID(as_uuid=True),
+        ForeignKey("stations.id", ondelete="SET NULL"),
+        nullable=True,
     )
     to_station_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("stations.id", ondelete="SET NULL"), nullable=True
+        UUID(as_uuid=True),
+        ForeignKey("stations.id", ondelete="SET NULL"),
+        nullable=True,
     )
     geometry: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     length_m: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
-    direction: Mapped[str] = mapped_column(String(10), default="UP", nullable=False)  # UP, DOWN, BOTH, NA
+    direction: Mapped[str] = mapped_column(
+        String(10), default="UP", nullable=False
+    )  # UP, DOWN, BOTH, NA
 
     route: Mapped[Route] = relationship("Route", back_populates="edges")
 
 
 class RouteStop(Base, UUIDPrimaryKeyMixin):
     __tablename__ = "route_stops"
-    __table_args__ = (UniqueConstraint("route_id", "sequence_no", name="uq_route_stop_sequence"),)
+    __table_args__ = (
+        UniqueConstraint("route_id", "sequence_no", name="uq_route_stop_sequence"),
+    )
 
     route_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("routes.id", ondelete="CASCADE"), nullable=False
     )
     station_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("stations.id", ondelete="RESTRICT"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("stations.id", ondelete="RESTRICT"),
+        nullable=False,
     )
     sequence_no: Mapped[int] = mapped_column(Integer, nullable=False)
     arrival_offset_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     departure_offset_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    distance_from_origin_km: Mapped[float | None] = mapped_column(Numeric(10, 3), nullable=True)
+    distance_from_origin_km: Mapped[float | None] = mapped_column(
+        Numeric(10, 3), nullable=True
+    )
 
     route: Mapped[Route] = relationship("Route", back_populates="stops")
     station: Mapped[Station] = relationship("Station")
@@ -308,7 +393,9 @@ class RouteStop(Base, UUIDPrimaryKeyMixin):
 class TrainRun(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "train_runs"
     __table_args__ = (
-        CheckConstraint("scheduled_end_at > scheduled_start_at", name="chk_train_run_time_order"),
+        CheckConstraint(
+            "scheduled_end_at > scheduled_start_at", name="chk_train_run_time_order"
+        ),
         CheckConstraint(
             "status IN ('SCHEDULED', 'RUNNING', 'COMPLETED', 'CANCELLED')",
             name="chk_train_run_status_valid",
@@ -327,17 +414,27 @@ class TrainRun(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         UUID(as_uuid=True), ForeignKey("routes.id", ondelete="RESTRICT"), nullable=False
     )
     service_date: Mapped[date] = mapped_column(Date, nullable=False)
-    scheduled_start_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    scheduled_end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    simulated_delay_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    scheduled_start_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    scheduled_end_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    simulated_delay_minutes: Mapped[int] = mapped_column(
+        Integer, default=0, nullable=False
+    )
     status: Mapped[str] = mapped_column(
         String(20), default="SCHEDULED", nullable=False
     )  # SCHEDULED, RUNNING, COMPLETED, CANCELLED
-    data_source_type: Mapped[str] = mapped_column(String(30), default="SIMULATED", nullable=False)
+    data_source_type: Mapped[str] = mapped_column(
+        String(30), default="SIMULATED", nullable=False
+    )
 
     train: Mapped[Train] = relationship("Train", back_populates="train_runs")
     route: Mapped[Route] = relationship("Route", back_populates="train_runs")
-    snapshots: Mapped[list["TrainPositionSnapshot"]] = relationship("TrainPositionSnapshot", back_populates="train_run")
+    snapshots: Mapped[list["TrainPositionSnapshot"]] = relationship(
+        "TrainPositionSnapshot", back_populates="train_run"
+    )
 
 
 class TrainPositionSnapshot(Base, UUIDPrimaryKeyMixin):
@@ -351,22 +448,38 @@ class TrainPositionSnapshot(Base, UUIDPrimaryKeyMixin):
     )
 
     train_run_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("train_runs.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("train_runs.id", ondelete="CASCADE"),
+        nullable=False,
     )
-    simulation_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    simulation_time: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
     progress_m: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
     current_edge_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("route_edges.id", ondelete="SET NULL"), nullable=True
+        UUID(as_uuid=True),
+        ForeignKey("route_edges.id", ondelete="SET NULL"),
+        nullable=True,
     )
     latitude: Mapped[float] = mapped_column(Float, nullable=False)
     longitude: Mapped[float] = mapped_column(Float, nullable=False)
-    bearing_deg: Mapped[float] = mapped_column(Numeric(6, 2), default=0.0, nullable=False)
-    speed_kmph: Mapped[float] = mapped_column(Numeric(6, 2), default=0.0, nullable=False)
-    next_station_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("stations.id", ondelete="SET NULL"), nullable=True
+    bearing_deg: Mapped[float] = mapped_column(
+        Numeric(6, 2), default=0.0, nullable=False
     )
-    simulated_delay_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    data_source_type: Mapped[str] = mapped_column(String(30), default="SIMULATED", nullable=False)
+    speed_kmph: Mapped[float] = mapped_column(
+        Numeric(6, 2), default=0.0, nullable=False
+    )
+    next_station_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("stations.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    simulated_delay_minutes: Mapped[int] = mapped_column(
+        Integer, default=0, nullable=False
+    )
+    data_source_type: Mapped[str] = mapped_column(
+        String(30), default="SIMULATED", nullable=False
+    )
 
     train_run: Mapped[TrainRun] = relationship("TrainRun", back_populates="snapshots")
 
@@ -379,7 +492,9 @@ class TrainPositionSnapshot(Base, UUIDPrimaryKeyMixin):
 class MaintenanceTask(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "maintenance_tasks"
     __table_args__ = (
-        CheckConstraint("estimated_duration_minutes > 0", name="chk_task_duration_positive"),
+        CheckConstraint(
+            "estimated_duration_minutes > 0", name="chk_task_duration_positive"
+        ),
         CheckConstraint(
             "severity IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')",
             name="chk_task_severity_valid",
@@ -404,35 +519,60 @@ class MaintenanceTask(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     department_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("departments.id", ondelete="RESTRICT"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("departments.id", ondelete="RESTRICT"),
+        nullable=False,
     )
     asset_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("assets.id", ondelete="CASCADE"), nullable=False
     )
     section_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("railway_sections.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("railway_sections.id", ondelete="CASCADE"),
+        nullable=False,
     )
     defect_category: Mapped[str] = mapped_column(String(60), nullable=False)
-    severity: Mapped[str] = mapped_column(String(20), nullable=False)  # LOW, MEDIUM, HIGH, CRITICAL
-    urgency: Mapped[str] = mapped_column(String(20), nullable=False)  # ROUTINE, SOON, URGENT, IMMEDIATE
+    severity: Mapped[str] = mapped_column(
+        String(20), nullable=False
+    )  # LOW, MEDIUM, HIGH, CRITICAL
+    urgency: Mapped[str] = mapped_column(
+        String(20), nullable=False
+    )  # ROUTINE, SOON, URGENT, IMMEDIATE
     status: Mapped[str] = mapped_column(
         String(30), default="OPEN", nullable=False
     )  # OPEN, ASSESSED, SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED
     estimated_duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
-    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    reported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    due_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    reported_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
     required_skills: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
     required_equipment: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
     compatible_group_key: Mapped[str | None] = mapped_column(String(80), nullable=True)
-    earliest_start_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    latest_finish_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    data_source_type: Mapped[str] = mapped_column(String(30), default="SIMULATED", nullable=False)
+    external_reference: Mapped[str | None] = mapped_column(
+        String(100), unique=True, nullable=True
+    )
+    earliest_start_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    latest_finish_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    data_source_type: Mapped[str] = mapped_column(
+        String(30), default="SIMULATED", nullable=False
+    )
 
     department: Mapped[Department] = relationship("Department", back_populates="tasks")
     asset: Mapped[Asset] = relationship("Asset", back_populates="tasks")
     section: Mapped[RailwaySection] = relationship("RailwaySection")
-    priority_results: Mapped[list["PriorityResult"]] = relationship("PriorityResult", back_populates="task")
-    assignments: Mapped[list["ScheduleAssignment"]] = relationship("ScheduleAssignment", back_populates="task")
+    priority_results: Mapped[list["PriorityResult"]] = relationship(
+        "PriorityResult", back_populates="task"
+    )
+    assignments: Mapped[list["ScheduleAssignment"]] = relationship(
+        "ScheduleAssignment", back_populates="task"
+    )
 
 
 class Resource(Base, UUIDPrimaryKeyMixin, TimestampMixin, ProvenanceMixin):
@@ -454,15 +594,21 @@ class Resource(Base, UUIDPrimaryKeyMixin, TimestampMixin, ProvenanceMixin):
 
     resource_code: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
-    resource_type: Mapped[str] = mapped_column(String(30), nullable=False)  # CREW, EQUIPMENT, VEHICLE
+    resource_type: Mapped[str] = mapped_column(
+        String(30), nullable=False
+    )  # CREW, EQUIPMENT, VEHICLE
     department_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("departments.id", ondelete="RESTRICT"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("departments.id", ondelete="RESTRICT"),
+        nullable=False,
     )
     capacity: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     skills: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
     is_available: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
-    department: Mapped[Department] = relationship("Department", back_populates="resources")
+    department: Mapped[Department] = relationship(
+        "Department", back_populates="resources"
+    )
     availability_windows: Mapped[list["ResourceAvailability"]] = relationship(
         "ResourceAvailability", back_populates="resource"
     )
@@ -471,7 +617,9 @@ class Resource(Base, UUIDPrimaryKeyMixin, TimestampMixin, ProvenanceMixin):
 class ResourceAvailability(Base, UUIDPrimaryKeyMixin):
     __tablename__ = "resource_availability"
     __table_args__ = (
-        CheckConstraint("available_to > available_from", name="chk_resource_availability_time_order"),
+        CheckConstraint(
+            "available_to > available_from", name="chk_resource_availability_time_order"
+        ),
         CheckConstraint(
             "availability_status IN ('AVAILABLE', 'UNAVAILABLE', 'ASSIGNED')",
             name="chk_resource_availability_status_valid",
@@ -479,16 +627,24 @@ class ResourceAvailability(Base, UUIDPrimaryKeyMixin):
     )
 
     resource_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("resources.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("resources.id", ondelete="CASCADE"),
+        nullable=False,
     )
-    available_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    available_to: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    available_from: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    available_to: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
     availability_status: Mapped[str] = mapped_column(
         String(20), default="AVAILABLE", nullable=False
     )  # AVAILABLE, UNAVAILABLE, ASSIGNED
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    resource: Mapped[Resource] = relationship("Resource", back_populates="availability_windows")
+    resource: Mapped[Resource] = relationship(
+        "Resource", back_populates="availability_windows"
+    )
 
 
 class MaintenanceBlock(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -512,7 +668,9 @@ class MaintenanceBlock(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 
     block_code: Mapped[str] = mapped_column(String(50), nullable=False)
     section_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("railway_sections.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("railway_sections.id", ondelete="CASCADE"),
+        nullable=False,
     )
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
@@ -523,12 +681,20 @@ class MaintenanceBlock(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         String(30), default="AVAILABLE", nullable=False
     )  # AVAILABLE, PROPOSED, APPROVED, CANCELLED
     source_schedule_run_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("schedule_runs.id", ondelete="SET NULL"), nullable=True
+        UUID(as_uuid=True),
+        ForeignKey("schedule_runs.id", ondelete="SET NULL"),
+        nullable=True,
     )
-    data_source_type: Mapped[str] = mapped_column(String(30), default="SIMULATED", nullable=False)
+    data_source_type: Mapped[str] = mapped_column(
+        String(30), default="SIMULATED", nullable=False
+    )
 
-    section: Mapped[RailwaySection] = relationship("RailwaySection", back_populates="blocks")
-    assignments: Mapped[list["ScheduleAssignment"]] = relationship("ScheduleAssignment", back_populates="block")
+    section: Mapped[RailwaySection] = relationship(
+        "RailwaySection", back_populates="blocks"
+    )
+    assignments: Mapped[list["ScheduleAssignment"]] = relationship(
+        "ScheduleAssignment", back_populates="block"
+    )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -539,7 +705,9 @@ class MaintenanceBlock(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 class PriorityResult(Base, UUIDPrimaryKeyMixin):
     __tablename__ = "priority_results"
     __table_args__ = (
-        CheckConstraint("score >= 0 AND score <= 100", name="chk_priority_score_bounds"),
+        CheckConstraint(
+            "score >= 0 AND score <= 100", name="chk_priority_score_bounds"
+        ),
         CheckConstraint(
             "priority_band IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')",
             name="chk_priority_band_valid",
@@ -551,54 +719,101 @@ class PriorityResult(Base, UUIDPrimaryKeyMixin):
     )
 
     task_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("maintenance_tasks.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("maintenance_tasks.id", ondelete="CASCADE"),
+        nullable=False,
     )
     score: Mapped[float] = mapped_column(Numeric(5, 2), nullable=False)  # 0-100
-    priority_band: Mapped[str] = mapped_column(String(20), nullable=False)  # LOW, MEDIUM, HIGH, CRITICAL
-    model_type: Mapped[str] = mapped_column(String(30), nullable=False)  # RULE_BASED, ML
+    priority_band: Mapped[str] = mapped_column(
+        String(20), nullable=False
+    )  # LOW, MEDIUM, HIGH, CRITICAL
+    model_type: Mapped[str] = mapped_column(
+        String(30), nullable=False
+    )  # RULE_BASED, ML
     model_version: Mapped[str] = mapped_column(String(80), nullable=False)
     feature_values: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     explanation: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
-    task: Mapped[MaintenanceTask] = relationship("MaintenanceTask", back_populates="priority_results")
+    task: Mapped[MaintenanceTask] = relationship(
+        "MaintenanceTask", back_populates="priority_results"
+    )
 
 
 class ScheduleRun(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "schedule_runs"
     __table_args__ = (
-        CheckConstraint("planning_end_at > planning_start_at", name="chk_schedule_planning_time_order"),
+        CheckConstraint(
+            "planning_end_at > planning_start_at",
+            name="chk_schedule_planning_time_order",
+        ),
         CheckConstraint(
             "status IN ('QUEUED', 'RUNNING', 'OPTIMAL', 'FEASIBLE', 'INFEASIBLE', 'UNKNOWN', 'FAILED')",
             name="chk_schedule_run_status_valid",
+        ),
+        CheckConstraint(
+            "validation_status IN ('NOT_RUN', 'VALID', 'INVALID')",
+            name="chk_schedule_run_validation_status_valid",
+        ),
+        CheckConstraint(
+            "review_status IN ('NONE', 'DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED', 'CHANGES_REQUESTED')",
+            name="chk_schedule_run_review_status_valid",
+        ),
+        CheckConstraint(
+            "data_source_type IN ('SIMULATED', 'MANUAL_DEMO', 'DERIVED', 'MIXED')",
+            name="chk_schedule_run_data_source_valid",
         ),
         Index("idx_schedule_runs_corridor_created", "corridor_id", "created_at"),
     )
 
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     corridor_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("corridors.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("corridors.id", ondelete="CASCADE"),
+        nullable=False,
     )
     parent_run_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("schedule_runs.id", ondelete="SET NULL"), nullable=True
+        UUID(as_uuid=True),
+        ForeignKey("schedule_runs.id", ondelete="SET NULL"),
+        nullable=True,
     )
-    planning_start_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    planning_end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    planning_start_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    planning_end_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
     status: Mapped[str] = mapped_column(
         String(30), default="QUEUED", nullable=False
     )  # QUEUED, RUNNING, OPTIMAL, FEASIBLE, INFEASIBLE, UNKNOWN, FAILED
+    validation_status: Mapped[str] = mapped_column(
+        String(20), default="NOT_RUN", server_default="NOT_RUN", nullable=False
+    )
+    review_status: Mapped[str] = mapped_column(
+        String(30), default="NONE", server_default="NONE", nullable=False
+    )
     solver_name: Mapped[str | None] = mapped_column(String(40), nullable=True)
     solver_version: Mapped[str | None] = mapped_column(String(80), nullable=True)
     objective_value: Mapped[float | None] = mapped_column(Numeric(14, 3), nullable=True)
     solve_time_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    total_time_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    data_source_type: Mapped[str] = mapped_column(
+        String(30), default="MIXED", server_default="MIXED", nullable=False
+    )
     input_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     configuration: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
 
-    corridor: Mapped[Corridor] = relationship("Corridor", back_populates="schedule_runs")
-    creator: Mapped[User | None] = relationship("User", back_populates="created_schedules")
+    corridor: Mapped[Corridor] = relationship(
+        "Corridor", back_populates="schedule_runs"
+    )
+    creator: Mapped[User | None] = relationship(
+        "User", back_populates="created_schedules"
+    )
     parent_run: Mapped["ScheduleRun | None"] = relationship(
         "ScheduleRun", remote_side="ScheduleRun.id", back_populates="what_if_copies"
     )
@@ -606,18 +821,26 @@ class ScheduleRun(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         "ScheduleRun", back_populates="parent_run"
     )
     assignments: Mapped[list["ScheduleAssignment"]] = relationship(
-        "ScheduleAssignment", back_populates="schedule_run", cascade="all, delete-orphan"
+        "ScheduleAssignment",
+        back_populates="schedule_run",
+        cascade="all, delete-orphan",
     )
     conflicts: Mapped[list["SchedulingConflict"]] = relationship(
-        "SchedulingConflict", back_populates="schedule_run", cascade="all, delete-orphan"
+        "SchedulingConflict",
+        back_populates="schedule_run",
+        cascade="all, delete-orphan",
     )
-    approvals: Mapped[list["Approval"]] = relationship("Approval", back_populates="schedule_run")
+    approvals: Mapped[list["Approval"]] = relationship(
+        "Approval", back_populates="schedule_run"
+    )
 
 
 class ScheduleAssignment(Base, UUIDPrimaryKeyMixin):
     __tablename__ = "schedule_assignments"
     __table_args__ = (
-        UniqueConstraint("schedule_run_id", "task_id", name="uq_schedule_assignment_task"),
+        UniqueConstraint(
+            "schedule_run_id", "task_id", name="uq_schedule_assignment_task"
+        ),
         CheckConstraint("ends_at > starts_at", name="chk_assignment_time_order"),
         CheckConstraint(
             "validation_status IN ('VALID', 'INVALID', 'WARNING')",
@@ -627,52 +850,89 @@ class ScheduleAssignment(Base, UUIDPrimaryKeyMixin):
     )
 
     schedule_run_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("schedule_runs.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("schedule_runs.id", ondelete="CASCADE"),
+        nullable=False,
     )
     task_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("maintenance_tasks.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("maintenance_tasks.id", ondelete="CASCADE"),
+        nullable=False,
     )
     block_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("maintenance_blocks.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("maintenance_blocks.id", ondelete="CASCADE"),
+        nullable=False,
     )
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    assigned_resource_ids: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
-    assignment_score: Mapped[float | None] = mapped_column(Numeric(10, 3), nullable=True)
-    validation_status: Mapped[str] = mapped_column(String(20), default="VALID", nullable=False)
+    assigned_resource_ids: Mapped[list[str] | None] = mapped_column(
+        JSONB, nullable=True
+    )
+    assignment_score: Mapped[float | None] = mapped_column(
+        Numeric(10, 3), nullable=True
+    )
+    validation_status: Mapped[str] = mapped_column(
+        String(20), default="VALID", nullable=False
+    )
 
-    schedule_run: Mapped[ScheduleRun] = relationship("ScheduleRun", back_populates="assignments")
-    task: Mapped[MaintenanceTask] = relationship("MaintenanceTask", back_populates="assignments")
-    block: Mapped[MaintenanceBlock] = relationship("MaintenanceBlock", back_populates="assignments")
+    schedule_run: Mapped[ScheduleRun] = relationship(
+        "ScheduleRun", back_populates="assignments"
+    )
+    task: Mapped[MaintenanceTask] = relationship(
+        "MaintenanceTask", back_populates="assignments"
+    )
+    block: Mapped[MaintenanceBlock] = relationship(
+        "MaintenanceBlock", back_populates="assignments"
+    )
 
 
 class SchedulingConflict(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "scheduling_conflicts"
     __table_args__ = (
-        CheckConstraint("severity IN ('WARNING', 'CRITICAL')", name="chk_conflict_severity_valid"),
-        CheckConstraint("status IN ('OPEN', 'RESOLVED', 'DISMISSED')", name="chk_conflict_status_valid"),
+        CheckConstraint(
+            "severity IN ('WARNING', 'CRITICAL')", name="chk_conflict_severity_valid"
+        ),
+        CheckConstraint(
+            "status IN ('OPEN', 'RESOLVED', 'DISMISSED')",
+            name="chk_conflict_status_valid",
+        ),
         Index("idx_conflicts_run_status", "schedule_run_id", "status"),
     )
 
     schedule_run_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("schedule_runs.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("schedule_runs.id", ondelete="CASCADE"),
+        nullable=False,
     )
     conflict_type: Mapped[str] = mapped_column(String(50), nullable=False)
-    severity: Mapped[str] = mapped_column(String(20), nullable=False)  # WARNING, CRITICAL
+    severity: Mapped[str] = mapped_column(
+        String(20), nullable=False
+    )  # WARNING, CRITICAL
     task_ids: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
+    reason_code: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    category: Mapped[str | None] = mapped_column(String(80), nullable=True)
     train_run_ids: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
     section_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("railway_sections.id", ondelete="SET NULL"), nullable=True
+        UUID(as_uuid=True),
+        ForeignKey("railway_sections.id", ondelete="SET NULL"),
+        nullable=True,
     )
-    starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    starts_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    ends_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     description: Mapped[str] = mapped_column(Text, nullable=False)
     suggested_resolution: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(
         String(20), default="OPEN", nullable=False
     )  # OPEN, RESOLVED, DISMISSED
 
-    schedule_run: Mapped[ScheduleRun] = relationship("ScheduleRun", back_populates="conflicts")
+    schedule_run: Mapped[ScheduleRun] = relationship(
+        "ScheduleRun", back_populates="conflicts"
+    )
     section: Mapped[RailwaySection | None] = relationship("RailwaySection")
 
 
@@ -691,16 +951,24 @@ class Approval(Base, UUIDPrimaryKeyMixin):
     )
 
     schedule_run_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("schedule_runs.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("schedule_runs.id", ondelete="CASCADE"),
+        nullable=False,
     )
     reviewer_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
-    decision: Mapped[str] = mapped_column(String(20), nullable=False)  # APPROVED, REJECTED, CHANGES_REQUESTED
+    decision: Mapped[str] = mapped_column(
+        String(20), nullable=False
+    )  # APPROVED, REJECTED, CHANGES_REQUESTED
     comment: Mapped[str | None] = mapped_column(Text, nullable=True)
-    decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    decided_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
-    schedule_run: Mapped[ScheduleRun] = relationship("ScheduleRun", back_populates="approvals")
+    schedule_run: Mapped[ScheduleRun] = relationship(
+        "ScheduleRun", back_populates="approvals"
+    )
     reviewer: Mapped[User] = relationship("User", back_populates="approvals")
 
 
@@ -712,10 +980,14 @@ class AuditLog(Base, UUIDPrimaryKeyMixin):
     )
     action: Mapped[str] = mapped_column(String(100), nullable=False)
     entity_type: Mapped[str] = mapped_column(String(80), nullable=False)
-    entity_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    entity_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), nullable=True
+    )
     before_data: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     after_data: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
 
 class SimulationScenario(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -724,8 +996,12 @@ class SimulationScenario(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     seed: Mapped[int] = mapped_column(Integer, default=42, nullable=False)
-    simulation_start_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
-    speed_multiplier: Mapped[float] = mapped_column(Numeric(5, 2), default=1.0, nullable=False)
+    simulation_start_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    speed_multiplier: Mapped[float] = mapped_column(
+        Numeric(5, 2), default=1.0, nullable=False
+    )
     scenario_config: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
@@ -742,31 +1018,48 @@ class Alert(Base, UUIDPrimaryKeyMixin):
             "category IN ('TRAIN_DELAY_BLOCK_IMPACT', 'RESOURCE_SHORTAGE', 'OVERDUE_CRITICAL_TASK', 'BLOCK_CONFLICT', 'LOW_UTILISATION', 'SOLVER_INFEASIBLE')",
             name="chk_alert_category_valid",
         ),
-        CheckConstraint("severity IN ('WARNING', 'CRITICAL')", name="chk_alert_severity_valid"),
-        CheckConstraint("status IN ('OPEN', 'ACKNOWLEDGED', 'RESOLVED')", name="chk_alert_status_valid"),
+        CheckConstraint(
+            "severity IN ('WARNING', 'CRITICAL')", name="chk_alert_severity_valid"
+        ),
+        CheckConstraint(
+            "status IN ('OPEN', 'ACKNOWLEDGED', 'RESOLVED')",
+            name="chk_alert_status_valid",
+        ),
         CheckConstraint(
             "data_source_type IN ('PUBLIC_REFERENCE', 'SIMULATED', 'MANUAL_DEMO', 'DERIVED')",
             name="chk_alerts_data_source_type",
         ),
-        Index("idx_alerts_corridor_status_created", "corridor_id", "status", "created_at"),
+        Index(
+            "idx_alerts_corridor_status_created", "corridor_id", "status", "created_at"
+        ),
     )
 
     corridor_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("corridors.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("corridors.id", ondelete="CASCADE"),
+        nullable=False,
     )
     schedule_run_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("schedule_runs.id", ondelete="SET NULL"), nullable=True
+        UUID(as_uuid=True),
+        ForeignKey("schedule_runs.id", ondelete="SET NULL"),
+        nullable=True,
     )
     category: Mapped[str] = mapped_column(
         String(60), nullable=False
     )  # TRAIN_DELAY_BLOCK_IMPACT, RESOURCE_SHORTAGE, OVERDUE_CRITICAL_TASK, BLOCK_CONFLICT, LOW_UTILISATION, SOLVER_INFEASIBLE
-    severity: Mapped[str] = mapped_column(String(20), nullable=False)  # WARNING, CRITICAL
+    severity: Mapped[str] = mapped_column(
+        String(20), nullable=False
+    )  # WARNING, CRITICAL
     status: Mapped[str] = mapped_column(
         String(20), default="OPEN", nullable=False
     )  # OPEN, ACKNOWLEDGED, RESOLVED
     payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
-    data_source_type: Mapped[str] = mapped_column(String(30), default="SIMULATED", nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    data_source_type: Mapped[str] = mapped_column(
+        String(30), default="SIMULATED", nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
     corridor: Mapped[Corridor] = relationship("Corridor", back_populates="alerts")
     schedule_run: Mapped[ScheduleRun | None] = relationship("ScheduleRun")

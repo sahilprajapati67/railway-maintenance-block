@@ -6,7 +6,11 @@ All fields have safe defaults so the app starts (and tests run) without a
 DATABASE_URL.
 """
 
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 
 
 class Settings(BaseSettings):
@@ -46,6 +50,7 @@ class Settings(BaseSettings):
     # ── Scheduler (D-05) ──────────────────────────────────────────────────────
     scheduler_time_limit_seconds: int = 8
     scheduler_max_time_limit_seconds: int = 30
+    scheduler_test_max_deterministic_time: float | None = None
     max_candidate_pairs: int = 5000
 
     # ── Connectors (D-06) ─────────────────────────────────────────────────────
@@ -53,6 +58,17 @@ class Settings(BaseSettings):
 
     # ── Corridor (D-02) ───────────────────────────────────────────────────────
     corridor_seed: int = 42
+
+    # ── AI priority (D-09) ────────────────────────────────────────────────
+    priority_rule_weights: dict[str, int] = {
+        "severity": 30,
+        "asset_criticality": 25,
+        "urgency": 20,
+        "overdue": 15,
+        "impact": 10,
+    }
+    priority_overdue_cap_days: int = 30
+    priority_model_dir: str = str(_REPOSITORY_ROOT / "data" / "models")
 
 
 # Module-level singleton — import this everywhere.

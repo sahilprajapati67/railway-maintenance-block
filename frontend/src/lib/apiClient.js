@@ -48,12 +48,17 @@ export async function apiFetch(path, options = {}) {
     } catch {
       // Response body is not JSON — use defaults below.
     }
-    const err = errorBody?.error ?? {}
+    const validationDetails = Array.isArray(errorBody?.detail)
+      ? errorBody.detail
+      : []
+    const err = errorBody?.error
+      ?? (Array.isArray(errorBody?.detail) ? {} : errorBody?.detail)
+      ?? {}
     throw new ApiError(
       response.status,
       err.code ?? 'UNKNOWN_ERROR',
-      err.message ?? `HTTP ${response.status}`,
-      err.details ?? [],
+      err.message ?? (validationDetails.length ? 'Request validation failed' : `HTTP ${response.status}`),
+      err.details ?? validationDetails,
     )
   }
 

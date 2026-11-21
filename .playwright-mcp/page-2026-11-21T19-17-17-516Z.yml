@@ -1,0 +1,13 @@
+- main [ref=f6e3]:
+  - form "Login" [ref=f6e4]:
+    - generic [ref=f6e5]:
+      - generic [ref=f6e6]: SIMULATED
+      - heading "RailSync" [level=1] [ref=f6e7]
+      - paragraph [ref=f6e8]: Sign in to the demo control centre
+    - generic [ref=f6e9]:
+      - text: Email
+      - textbox "Email" [ref=f6e10]: planner@railsync.demo
+    - generic [ref=f6e11]:
+      - text: Password
+      - textbox "Password" [ref=f6e12]
+    - button "Sign in" [ref=f6e13] [cursor=pointer]

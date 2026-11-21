@@ -158,10 +158,19 @@ valid proposed schedule.
 Return reason codes where determinable: - `NO_CANDIDATE_WINDOW` -
 `TRAIN_OCCUPANCY` - `RESOURCE_UNAVAILABLE` - `DURATION_EXCEEDS_WINDOW` -
 `SECTION_CONFLICT` - `INCOMPATIBLE_TASKS` - `SOLVER_LIMIT_REACHED` -
-`UNKNOWN`
+`OPTIMISER_TRADEOFF` - `UNKNOWN`
 
-Avoid claiming one exact cause if multiple constraints jointly prevent
-assignment.
+First preserve a determinable single-task blocker such as no feasible window,
+an unavailable eligible resource, or a duration that exceeds every window.
+For tasks that are individually feasible, test with the independent
+validator whether they can be added while every existing assignment remains
+fixed. If they cannot be added and CP-SAT proves `OPTIMAL`, report
+`OPTIMISER_TRADEOFF`. If they can be added and the status is `FEASIBLE`,
+report `SOLVER_LIMIT_REACHED`. If they can be added despite an `OPTIMAL`
+status, raise an explicit solver-consistency error. If addability or a
+joint blocker cannot be determined, report `UNKNOWN`. Do not infer these
+outcomes from an invalid schedule. Avoid claiming one exact cause if
+multiple constraints jointly prevent assignment.
 
 ## 5. Multi-department coordination
 

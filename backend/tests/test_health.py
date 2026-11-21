@@ -71,4 +71,5 @@ def test_ready_db_down_returns_503():
         response = client.get("/api/v1/ready")
         assert response.status_code == 503
         data = response.json()
-        assert "error" in data or "detail" in data
+        assert set(data) == {"error"}
+        assert set(data["error"]) == {"code", "message", "details"}

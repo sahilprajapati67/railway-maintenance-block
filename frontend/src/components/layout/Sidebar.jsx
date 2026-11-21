@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { getStoredUser } from '../../lib/authStore.js'
 
 // ── Navigation items (04_UI_UX_DESIGN_SPEC §2 — 10 nav items) ────────────────
@@ -109,6 +109,15 @@ export default function Sidebar() {
   const visibleItems = NAV_ITEMS.filter((item) =>
     item.path !== '/approvals' || ['ADMIN', 'REVIEWER'].includes(role),
   )
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return undefined
+    const media = window.matchMedia('(max-width: 640px)')
+    const updateCollapsed = () => setCollapsed(media.matches)
+    updateCollapsed()
+    media.addEventListener?.('change', updateCollapsed)
+    return () => media.removeEventListener?.('change', updateCollapsed)
+  }, [])
 
   return (
     <nav

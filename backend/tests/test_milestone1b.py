@@ -38,7 +38,7 @@ from datetime import date, datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from app.connectors.simulated.coa_sim import SimulatedCoaAdapter
@@ -72,6 +72,16 @@ def db_session():
     engine = create_engine(test_db_url)
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     session = TestingSessionLocal()
+
+    session.execute(text(
+        "TRUNCATE TABLE alerts, scheduling_conflicts, schedule_assignments, "
+        "schedule_runs, priority_results, maintenance_blocks, maintenance_tasks, "
+        "resource_availability, resources, assets, train_position_snapshots, "
+        "train_runs, trains, route_stops, route_edges, routes, railway_sections, "
+        "stations, corridors, approvals, audit_logs, users, departments, "
+        "simulation_scenarios RESTART IDENTITY CASCADE"
+    ))
+    session.commit()
 
     # Seed the test database
     seed_database(session)
@@ -211,6 +221,47 @@ def test_auth_login_invalid_password(client):
         data={"username": "planner@railsync.demo", "password": "wrong_password"},
     )
     assert res.status_code == 401
+
+
+def assert_error_envelope(response):
+    body = response.json()
+    assert set(body) == {"error"}
+    assert set(body["error"]) == {"code", "message", "details"}
+    assert isinstance(body["error"]["code"], str)
+    assert isinstance(body["error"]["message"], str)
+    assert isinstance(body["error"]["details"], list)
+    assert "detail" not in body
+
+
+def test_error_bodies_401_403_404_and_422(client, planner_token, db_session):
+    reviewer = db_session.query(User).filter(User.email == "reviewer@railsync.demo").first()
+    reviewer_token = create_access_token(
+        data={"sub": str(reviewer.id), "email": reviewer.email, "role": reviewer.role}
+    )
+    response_401 = client.get("/api/v1/corridors")
+    assert response_401.status_code == 401
+    assert_error_envelope(response_401)
+
+    response_403 = client.post(
+        "/api/v1/simulation/start",
+        headers={"Authorization": f"Bearer {reviewer_token}"},
+    )
+    assert response_403.status_code == 403
+    assert_error_envelope(response_403)
+
+    response_404 = client.get(
+        f"/api/v1/corridors/{uuid.uuid4()}",
+        headers={"Authorization": f"Bearer {planner_token}"},
+    )
+    assert response_404.status_code == 404
+    assert_error_envelope(response_404)
+
+    response_422 = client.get(
+        "/api/v1/corridors?page=1&page_size=101",
+        headers={"Authorization": f"Bearer {planner_token}"},
+    )
+    assert response_422.status_code == 422
+    assert_error_envelope(response_422)
 
 
 def test_auth_me_authenticated(client, planner_token):

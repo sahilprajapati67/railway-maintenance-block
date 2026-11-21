@@ -1,0 +1,76 @@
+- generic [ref=f6e14]:
+  - banner "Simulation disclaimer" [ref=f6e15]:
+    - generic [ref=f6e18]: DEMO SIMULATION — NOT LIVE RAILWAY DATA
+  - generic [ref=f6e19]:
+    - navigation "Main navigation" [ref=f6e20]:
+      - generic [ref=f6e21]:
+        - generic [ref=f6e25]: RailSync
+        - button "Collapse sidebar" [ref=f6e26] [cursor=pointer]
+      - list [ref=f6e29]:
+        - listitem [ref=f6e30]:
+          - link "Overview" [ref=f6e31] [cursor=pointer]:
+            - /url: /
+        - listitem [ref=f6e36]:
+          - link "Live Operations" [ref=f6e37] [cursor=pointer]:
+            - /url: /operations
+        - listitem [ref=f6e42]:
+          - link "Maintenance" [ref=f6e43] [cursor=pointer]:
+            - /url: /maintenance
+        - listitem [ref=f6e48]:
+          - link "AI Prioritisation" [ref=f6e49] [cursor=pointer]:
+            - /url: /prioritisation
+        - listitem [ref=f6e54]:
+          - link "Block Scheduling" [ref=f6e55] [cursor=pointer]:
+            - /url: /scheduling
+        - listitem [ref=f6e60]:
+          - link "Conflicts" [ref=f6e61] [cursor=pointer]:
+            - /url: /conflicts
+        - listitem [ref=f6e66]:
+          - link "Reports" [ref=f6e67] [cursor=pointer]:
+            - /url: /reports
+        - listitem [ref=f6e72]:
+          - link "Data & Simulation" [ref=f6e73] [cursor=pointer]:
+            - /url: /data-simulation
+        - listitem [ref=f6e79]:
+          - link "Settings" [ref=f6e80] [cursor=pointer]:
+            - /url: /settings
+      - generic [ref=f6e85]: v0.1.0 · SIMULATED
+    - generic [ref=f6e86]:
+      - banner [ref=f6e87]:
+        - generic [ref=f6e88]:
+          - generic [ref=f6e91]: Central Demo Division
+          - generic [ref=f6e92]: ·
+          - generic [ref=f6e93]: SIMULATED
+        - generic "API connected" [ref=f6e94]: API
+        - generic "Simulation time" [ref=f6e97]: "SIM: --:--"
+        - button "Notifications (not yet implemented)" [disabled] [ref=f6e98]
+        - button "Logout" [ref=f6e101] [cursor=pointer]:
+          - generic [ref=f6e105]: PLANNER
+      - main [ref=f6e106]:
+        - generic [ref=f6e107]:
+          - generic [ref=f6e108]:
+            - generic [ref=f6e109]:
+              - heading "Overview" [level=1] [ref=f6e110]
+              - paragraph [ref=f6e111]: Corridor operational status and maintenance summary
+            - generic [ref=f6e112]: "STATUS: INITIALIZING"
+          - generic [ref=f6e113]:
+            - generic [ref=f6e114]:
+              - text: Trains in Corridor
+              - generic [ref=f6e115]: "--"
+              - text: No data loaded
+            - generic [ref=f6e116]:
+              - text: Open Tasks
+              - generic [ref=f6e117]: "--"
+              - text: No data loaded
+            - generic [ref=f6e118]:
+              - text: Critical Tasks
+              - generic [ref=f6e119]: "--"
+              - text: No data loaded
+            - generic [ref=f6e120]:
+              - text: Active Blocks
+              - generic [ref=f6e121]: "--"
+              - text: No data loaded
+          - status "No Active Scenario Loaded" [ref=f6e122]:
+            - heading "No Active Scenario Loaded" [level=3] [ref=f6e127]
+            - paragraph [ref=f6e128]: Dashboard metrics and live track status will appear once a simulation scenario or corridor is seeded.
+            - generic [ref=f6e129]: Available in Milestone 1 (Database & Seed Data)

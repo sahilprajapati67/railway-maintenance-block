@@ -38,6 +38,7 @@ class SimulatedSmmsAdapter:
             .filter(
                 RailwaySection.corridor_id == corridor_id,
                 MaintenanceTask.status.in_(["OPEN", "SCHEDULED"]),
+                MaintenanceTask.external_reference.is_(None),
             )
             .all()
         )

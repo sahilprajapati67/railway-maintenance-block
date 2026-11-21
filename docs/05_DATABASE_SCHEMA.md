@@ -281,10 +281,16 @@ erDiagram
 -   `planning_end_at TIMESTAMPTZ`
 -   `status VARCHAR(30)` --- `QUEUED`, `RUNNING`, `OPTIMAL`, `FEASIBLE`,
     `INFEASIBLE`, `UNKNOWN`, `FAILED`
+-   `validation_status VARCHAR(20)` --- `NOT_RUN`, `VALID`, `INVALID`
+-   `review_status VARCHAR(30)` --- `NONE`, `DRAFT`, `SUBMITTED`,
+    `APPROVED`, `REJECTED`, `CHANGES_REQUESTED`
 -   `solver_name VARCHAR(40)`
 -   `solver_version VARCHAR(80)`
 -   `objective_value NUMERIC(14,3) NULL`
 -   `solve_time_ms INTEGER NULL`
+-   `total_time_ms INTEGER NULL`
+-   `data_source_type VARCHAR(30)` --- `SIMULATED`, `MANUAL_DEMO`,
+    `DERIVED`, `MIXED`
 -   `input_snapshot JSONB`
 -   `configuration JSONB`
 -   `created_by UUID FK`
@@ -308,6 +314,8 @@ erDiagram
 -   `id UUID PK`
 -   `schedule_run_id UUID FK`
 -   `conflict_type VARCHAR(50)`
+-   `reason_code VARCHAR(50) NULL`
+-   `category VARCHAR(80) NULL`
 -   `severity VARCHAR(20)`
 -   `task_ids JSONB`
 -   `train_run_ids JSONB`

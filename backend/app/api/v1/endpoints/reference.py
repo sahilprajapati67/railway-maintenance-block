@@ -49,7 +49,6 @@ from app.schemas.schemas import (
     StationResponse,
     TrainResponse,
 )
-
 router = APIRouter(tags=["reference_and_maintenance"])
 
 
@@ -79,7 +78,6 @@ def list_corridors(
         page_size=page_size,
         total=total,
     )
-
 
 @router.get("/corridors/{corridor_id}", response_model=CorridorResponse)
 def get_corridor(
@@ -284,56 +282,6 @@ def list_resources(
     items, total = apply_pagination(query, db, page, page_size)
     return PaginatedResponse(
         items=[ResourceResponse.model_validate(r) for r in items],
-        page=page,
-        page_size=page_size,
-        total=total,
-    )
-
-
-# ── Maintenance Tasks & Assets ────────────────────────────────────────────────
-@router.get("/maintenance/tasks", response_model=PaginatedResponse[MaintenanceTaskResponse])
-def list_maintenance_tasks(
-    department_id: uuid.UUID | None = None,
-    section_id: uuid.UUID | None = None,
-    status: str | None = None,
-    page: int = Query(1, ge=1),
-    page_size: int = Query(20, ge=1, le=100),
-    db: Session = Depends(get_db),
-    _user: User = Depends(get_current_user),
-):
-    query = select(MaintenanceTask)
-    if department_id:
-        query = query.where(MaintenanceTask.department_id == department_id)
-    if section_id:
-        query = query.where(MaintenanceTask.section_id == section_id)
-    if status:
-        query = query.where(MaintenanceTask.status == status)
-    items, total = apply_pagination(query, db, page, page_size)
-    return PaginatedResponse(
-        items=[MaintenanceTaskResponse.model_validate(t) for t in items],
-        page=page,
-        page_size=page_size,
-        total=total,
-    )
-
-
-@router.get("/maintenance/assets", response_model=PaginatedResponse[AssetResponse])
-def list_maintenance_assets(
-    section_id: uuid.UUID | None = None,
-    asset_type: str | None = None,
-    page: int = Query(1, ge=1),
-    page_size: int = Query(20, ge=1, le=100),
-    db: Session = Depends(get_db),
-    _user: User = Depends(get_current_user),
-):
-    query = select(Asset)
-    if section_id:
-        query = query.where(Asset.section_id == section_id)
-    if asset_type:
-        query = query.where(Asset.asset_type == asset_type)
-    items, total = apply_pagination(query, db, page, page_size)
-    return PaginatedResponse(
-        items=[AssetResponse.model_validate(a) for a in items],
         page=page,
         page_size=page_size,
         total=total,

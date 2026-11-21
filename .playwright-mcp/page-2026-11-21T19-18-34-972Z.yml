@@ -1,0 +1,364 @@
+- generic [ref=f7e3]:
+  - banner "Simulation disclaimer" [ref=f7e4]:
+    - generic [ref=f7e7]: DEMO SIMULATION — NOT LIVE RAILWAY DATA
+  - generic [ref=f7e8]:
+    - navigation "Main navigation" [ref=f7e9]:
+      - generic [ref=f7e10]:
+        - generic [ref=f7e14]: RailSync
+        - button "Collapse sidebar" [ref=f7e15] [cursor=pointer]
+      - list [ref=f7e18]:
+        - listitem [ref=f7e19]:
+          - link "Overview" [ref=f7e20] [cursor=pointer]:
+            - /url: /
+        - listitem [ref=f7e25]:
+          - link "Live Operations" [ref=f7e26] [cursor=pointer]:
+            - /url: /operations
+        - listitem [ref=f7e31]:
+          - link "Maintenance" [ref=f7e32] [cursor=pointer]:
+            - /url: /maintenance
+        - listitem [ref=f7e37]:
+          - link "AI Prioritisation" [ref=f7e38] [cursor=pointer]:
+            - /url: /prioritisation
+        - listitem [ref=f7e43]:
+          - link "Block Scheduling" [ref=f7e44] [cursor=pointer]:
+            - /url: /scheduling
+        - listitem [ref=f7e49]:
+          - link "Conflicts" [ref=f7e50] [cursor=pointer]:
+            - /url: /conflicts
+        - listitem [ref=f7e55]:
+          - link "Reports" [ref=f7e56] [cursor=pointer]:
+            - /url: /reports
+        - listitem [ref=f7e61]:
+          - link "Data & Simulation" [ref=f7e62] [cursor=pointer]:
+            - /url: /data-simulation
+        - listitem [ref=f7e68]:
+          - link "Settings" [ref=f7e69] [cursor=pointer]:
+            - /url: /settings
+      - generic [ref=f7e74]: v0.1.0 · SIMULATED
+    - generic [ref=f7e75]:
+      - banner [ref=f7e76]:
+        - generic [ref=f7e77]:
+          - generic [ref=f7e80]: Central Demo Division
+          - generic [ref=f7e81]: ·
+          - generic [ref=f7e82]: SIMULATED
+        - generic "API connected" [ref=f7e83]: API
+        - generic "Simulation time" [ref=f7e86]: "SIM: --:--"
+        - button "Notifications (not yet implemented)" [disabled] [ref=f7e87]
+        - button "Logout" [ref=f7e90] [cursor=pointer]:
+          - generic [ref=f7e94]: PLANNER
+      - main [ref=f7e95]:
+        - generic [ref=f7e96]:
+          - generic [ref=f7e97]:
+            - generic [ref=f7e98]:
+              - paragraph [ref=f7e99]: SIMULATED PLANNING
+              - heading "Block Scheduling" [level=1] [ref=f7e100]
+              - paragraph [ref=f7e101]: Review candidate maintenance windows and generate a validated demo proposal.
+            - generic [ref=f7e102]: SIMULATED
+          - generic [ref=f7e103]: SIMULATED planning data only — this proposal is not a real block authorisation or safety approval.
+          - generic [ref=f7e105]:
+            - generic [ref=f7e106]:
+              - generic [ref=f7e107]: Corridor
+              - combobox "Corridor" [ref=f7e108]:
+                - option "DEMO-CORRIDOR-01 · Central Demo Division — SIMULATED" [selected]
+            - generic [ref=f7e109]:
+              - generic [ref=f7e110]: Planning date
+              - textbox "Planning date" [ref=f7e111]: 2026-11-22
+            - generic [ref=f7e112]:
+              - generic [ref=f7e113]: Horizon
+              - combobox "Horizon" [ref=f7e114]:
+                - option "DAY" [selected]
+                - option "WEEK"
+                - option "MONTH"
+            - generic [ref=f7e129]:
+              - button "Optimisation settings" [ref=f7e130] [cursor=pointer]
+              - button "Generate schedule" [ref=f7e212] [cursor=pointer]
+          - button "Configure solver weights and bonuses" [ref=f7e133] [cursor=pointer]
+          - status [ref=f7e213]: Schedule run created by the server.
+          - generic [ref=f7e115]:
+            - generic [ref=f7e116]:
+              - region "Schedule run result" [ref=f7e218]:
+                - generic [ref=f7e219]:
+                  - generic [ref=f7e220]:
+                    - paragraph [ref=f7e221]: RUN RESULT
+                    - heading "normal_operations DAY schedule" [level=2] [ref=f7e222]
+                    - paragraph [ref=f7e223]: Created 22 Nov 2026, 00:48
+                  - generic [ref=f7e224]:
+                    - generic "Valid schedule found; optimality not proven" [ref=f7e225]: FEASIBLE
+                    - generic [ref=f7e226]: VALID
+                    - generic [ref=f7e227]: SIMULATED
+                - generic [ref=f7e228]:
+                  - generic [ref=f7e229]:
+                    - generic [ref=f7e230]: Solver time
+                    - strong [ref=f7e231]: 6,222 ms
+                  - generic [ref=f7e232]:
+                    - generic [ref=f7e233]: Total time
+                    - strong [ref=f7e234]: 12,281 ms
+                  - generic [ref=f7e235]:
+                    - generic [ref=f7e236]: Scheduled
+                    - strong [ref=f7e237]: "20"
+                  - generic [ref=f7e238]:
+                    - generic [ref=f7e239]: Unassigned
+                    - strong [ref=f7e240]: "5"
+                - paragraph [ref=f7e241]: Proposed demo schedule — requires authorised operational review.
+              - generic [ref=f7e242]:
+                - button "Validate" [ref=f7e243] [cursor=pointer]
+                - button "Save draft" [ref=f7e244] [cursor=pointer]
+              - paragraph [ref=f7e245]: Valid schedule found; optimality not proven.
+              - region "Section timeline" [ref=f7e246]:
+                - generic [ref=f7e247]:
+                  - generic [ref=f7e248]:
+                    - paragraph [ref=f7e249]: DEMO-CORRIDOR-01 · DAY
+                    - heading "Section timeline" [level=2] [ref=f7e250]
+                    - paragraph [ref=f7e251]: 22 Nov 2026, 00:00 — 23 Nov 2026, 00:00 IST
+                  - generic [ref=f7e252]: SIMULATED
+                - generic "Horizontally scrollable schedule timeline" [ref=f7e253]:
+                  - generic [ref=f7e254]:
+                    - generic [ref=f7e255]:
+                      - generic [ref=f7e256]: SECTION
+                      - generic [ref=f7e257]:
+                        - generic [ref=f7e258]: 00:00
+                        - generic [ref=f7e259]: 04:00
+                        - generic [ref=f7e260]: 08:00
+                        - generic [ref=f7e261]: 12:00
+                        - generic [ref=f7e262]: 16:00
+                        - generic [ref=f7e263]: 20:00
+                        - generic [ref=f7e264]: 24:00
+                    - generic [ref=f7e265]:
+                      - generic [ref=f7e266]:
+                        - strong [ref=f7e267]: SEC-04
+                        - generic [ref=f7e268]: NORMAL
+                      - generic [ref=f7e269]:
+                        - generic "Candidate maintenance window" [ref=f7e270]
+                        - button "Inspect TSK-2026-120, ENG, SEC-04" [active] [ref=f7e271] [cursor=pointer]:
+                          - generic [ref=f7e272]: ENG
+                          - generic [ref=f7e273]: TSK-2026-120
+                        - button "Inspect TSK-2026-115, SNT, SEC-04" [ref=f7e274] [cursor=pointer]:
+                          - generic [ref=f7e275]: SNT
+                          - generic [ref=f7e276]: TSK-2026-115
+                    - generic [ref=f7e277]:
+                      - generic [ref=f7e278]:
+                        - strong [ref=f7e279]: SEC-08
+                        - generic [ref=f7e280]: NORMAL
+                      - generic [ref=f7e281]:
+                        - generic "Candidate maintenance window" [ref=f7e282]
+                        - button "Inspect TSK-2026-110, SNT, SEC-08" [ref=f7e283] [cursor=pointer]:
+                          - generic [ref=f7e284]: SNT
+                          - generic [ref=f7e285]: TSK-2026-110
+                        - button "Inspect TSK-2026-122, TRD, SEC-08" [ref=f7e286] [cursor=pointer]:
+                          - generic [ref=f7e287]: TRD
+                          - generic [ref=f7e288]: TSK-2026-122
+                        - button "Inspect TSK-2026-117, ENG, SEC-08" [ref=f7e289] [cursor=pointer]:
+                          - generic [ref=f7e290]: ENG
+                          - generic [ref=f7e291]: TSK-2026-117
+                    - generic [ref=f7e292]:
+                      - generic [ref=f7e293]:
+                        - strong [ref=f7e294]: SEC-01
+                        - generic [ref=f7e295]: NORMAL
+                      - generic [ref=f7e296]:
+                        - generic "Candidate maintenance window" [ref=f7e297]
+                        - button "Inspect TSK-2026-113, SNT, SEC-01" [ref=f7e298] [cursor=pointer]:
+                          - generic [ref=f7e299]: SNT
+                          - generic: TSK-2026-113
+                    - generic [ref=f7e300]:
+                      - generic [ref=f7e301]:
+                        - strong [ref=f7e302]: SEC-03
+                        - generic [ref=f7e303]: NORMAL
+                      - generic [ref=f7e304]:
+                        - generic "Candidate maintenance window" [ref=f7e305]
+                        - button "Inspect TSK-2026-104, ENG, SEC-03" [ref=f7e306] [cursor=pointer]:
+                          - generic [ref=f7e307]: ENG
+                          - generic [ref=f7e308]: TSK-2026-104
+                        - button "Inspect TSK-2026-107, SNT, SEC-03" [ref=f7e309] [cursor=pointer]:
+                          - generic [ref=f7e310]: SNT
+                          - generic [ref=f7e311]: TSK-2026-107
+                        - button "Inspect TSK-2026-119, TRD, SEC-03" [ref=f7e312] [cursor=pointer]:
+                          - generic [ref=f7e313]: TRD
+                          - generic [ref=f7e314]: TSK-2026-119
+                    - generic [ref=f7e315]:
+                      - generic [ref=f7e316]:
+                        - strong [ref=f7e317]: SEC-02
+                        - generic [ref=f7e318]: NORMAL
+                      - generic [ref=f7e319]:
+                        - generic "Candidate maintenance window" [ref=f7e320]
+                        - button "Inspect TSK-2026-103, ENG, SEC-02" [ref=f7e321] [cursor=pointer]:
+                          - generic [ref=f7e322]: ENG
+                          - generic [ref=f7e323]: TSK-2026-103
+                        - button "Inspect TSK-2026-112, TRD, SEC-02" [ref=f7e324] [cursor=pointer]:
+                          - generic [ref=f7e325]: TRD
+                          - generic [ref=f7e326]: TSK-2026-112
+                        - button "Inspect TSK-2026-102, SNT, SEC-02" [ref=f7e327] [cursor=pointer]:
+                          - generic [ref=f7e328]: SNT
+                          - generic [ref=f7e329]: TSK-2026-102
+                        - button "Inspect TSK-2026-123, ENG, SEC-02" [ref=f7e330] [cursor=pointer]:
+                          - generic [ref=f7e331]: ENG
+                          - generic [ref=f7e332]: TSK-2026-123
+                    - generic [ref=f7e333]:
+                      - generic [ref=f7e334]:
+                        - strong [ref=f7e335]: SEC-07
+                        - generic [ref=f7e336]: NORMAL
+                      - generic [ref=f7e337]:
+                        - generic "Candidate maintenance window" [ref=f7e338]
+                        - button "Inspect TSK-2026-124, SNT, SEC-07" [ref=f7e339] [cursor=pointer]:
+                          - generic [ref=f7e340]: SNT
+                          - generic [ref=f7e341]: TSK-2026-124
+                        - button "Inspect TSK-2026-114, ENG, SEC-07" [ref=f7e342] [cursor=pointer]:
+                          - generic [ref=f7e343]: ENG
+                          - generic [ref=f7e344]: TSK-2026-114
+                        - button "Inspect TSK-2026-109, TRD, SEC-07" [ref=f7e345] [cursor=pointer]:
+                          - generic [ref=f7e346]: TRD
+                          - generic [ref=f7e347]: TSK-2026-109
+                    - generic [ref=f7e348]:
+                      - generic [ref=f7e349]:
+                        - strong [ref=f7e350]: SEC-05
+                        - generic [ref=f7e351]: NORMAL
+                      - generic [ref=f7e352]:
+                        - generic "Candidate maintenance window" [ref=f7e353]
+                        - button "Inspect TSK-2026-118, SNT, SEC-05" [ref=f7e354] [cursor=pointer]:
+                          - generic [ref=f7e355]: SNT
+                          - generic [ref=f7e356]: TSK-2026-118
+                        - button "Inspect TSK-2026-106, TRD, SEC-05" [ref=f7e357] [cursor=pointer]:
+                          - generic [ref=f7e358]: TRD
+                          - generic [ref=f7e359]: TSK-2026-106
+                    - generic [ref=f7e360]:
+                      - generic [ref=f7e361]:
+                        - strong [ref=f7e362]: SEC-06
+                        - generic [ref=f7e363]: NORMAL
+                      - generic [ref=f7e364]:
+                        - generic "Candidate maintenance window" [ref=f7e365]
+                        - button "Inspect TSK-2026-121, SNT, SEC-06" [ref=f7e366] [cursor=pointer]:
+                          - generic [ref=f7e367]: SNT
+                          - generic [ref=f7e368]: TSK-2026-121
+                        - button "Inspect TSK-2026-116, TRD, SEC-06" [ref=f7e369] [cursor=pointer]:
+                          - generic [ref=f7e370]: TRD
+                          - generic [ref=f7e371]: TSK-2026-116
+                  - generic "Timeline legend" [ref=f7e372]:
+                    - generic [ref=f7e373]: Candidate window
+                    - generic [ref=f7e375]: SIMULATED train occupancy
+                    - generic [ref=f7e377]: ENG
+                    - generic [ref=f7e379]: TRD
+                    - generic [ref=f7e381]: SNT
+              - region "Schedule filters" [ref=f7e383]:
+                - generic [ref=f7e384]:
+                  - generic [ref=f7e385]: Department filter
+                  - combobox "Department filter" [ref=f7e386]:
+                    - option "All departments" [selected]
+                    - option "ENG · Civil & Permanent Way Engineering"
+                    - option "TRD · Traction Distribution"
+                    - option "SNT · Signalling & Telecommunications"
+                - generic [ref=f7e387]: 20 of 20 assignments shown
+            - complementary [ref=f7e121]:
+              - region "Unassigned tasks" [ref=f7e168]:
+                - generic [ref=f7e169]:
+                  - generic [ref=f7e170]:
+                    - paragraph [ref=f7e171]: TASKS NEEDING REVIEW
+                    - heading "Unassigned tasks" [level=2] [ref=f7e172]
+                  - generic [ref=f7e173]: "5"
+                - list [ref=f7e174]:
+                  - listitem [ref=f7e388]:
+                    - generic [ref=f7e389]:
+                      - strong [ref=f7e390]: TSK-2026-100
+                      - generic [ref=f7e391]: ENG
+                    - paragraph [ref=f7e392]: Routine Track Tamping
+                    - generic [ref=f7e393]: DURATION EXCEEDS WINDOW
+                    - paragraph
+                    - generic [ref=f7e394]: "Heuristic: review task duration or consider a wider planning range."
+                  - listitem [ref=f7e395]:
+                    - generic [ref=f7e396]:
+                      - strong [ref=f7e397]: TSK-2026-101
+                      - generic [ref=f7e398]: TRD
+                    - paragraph [ref=f7e399]: OHE Tension Wire Adjustment
+                    - generic [ref=f7e400]: DURATION EXCEEDS WINDOW
+                    - paragraph
+                    - generic [ref=f7e401]: "Heuristic: review task duration or consider a wider planning range."
+                  - listitem [ref=f7e402]:
+                    - generic [ref=f7e403]:
+                      - strong [ref=f7e404]: TSK-2026-105
+                      - generic [ref=f7e405]: ENG
+                    - paragraph [ref=f7e406]: Bridge Bearing Greasing
+                    - generic [ref=f7e407]: UNKNOWN
+                    - paragraph [ref=f7e408]: The available evidence does not establish one exact blocking cause. Multiple constraints may contribute.
+                    - generic [ref=f7e409]: "Heuristic: review traffic, windows, resources, and section interactions together."
+                  - listitem [ref=f7e410]:
+                    - generic [ref=f7e411]:
+                      - strong [ref=f7e412]: TSK-2026-108
+                      - generic [ref=f7e413]: ENG
+                    - paragraph [ref=f7e414]: Turnout Diamond Crossing Renewal
+                    - generic [ref=f7e415]: UNKNOWN
+                    - paragraph [ref=f7e416]: The available evidence does not establish one exact blocking cause. Multiple constraints may contribute.
+                    - generic [ref=f7e417]: "Heuristic: review traffic, windows, resources, and section interactions together."
+                  - listitem [ref=f7e418]:
+                    - generic [ref=f7e419]:
+                      - strong [ref=f7e420]: TSK-2026-111
+                      - generic [ref=f7e421]: ENG
+                    - paragraph [ref=f7e422]: Ballast Cleaning Machine Run
+                    - generic [ref=f7e423]: DURATION EXCEEDS WINDOW
+                    - paragraph
+                    - generic [ref=f7e424]: "Heuristic: review task duration or consider a wider planning range."
+              - region "Conflict summary" [ref=f7e191]:
+                - generic [ref=f7e192]:
+                  - generic [ref=f7e193]:
+                    - paragraph [ref=f7e194]: VALIDATION
+                    - heading "Conflict summary" [level=2] [ref=f7e195]
+                  - generic [ref=f7e196]: "5"
+                - generic [ref=f7e425]:
+                  - generic [ref=f7e426]:
+                    - text: Hard violations
+                    - strong [ref=f7e427]: "0"
+                  - generic [ref=f7e428]:
+                    - text: Persisted conflict records
+                    - strong [ref=f7e429]: "5"
+                  - paragraph [ref=f7e430]: Unassigned-task reasons explain planning outcomes; they are not all hard violations.
+              - region "Run history" [ref=f7e122]:
+                - generic [ref=f7e123]:
+                  - generic [ref=f7e124]:
+                    - paragraph [ref=f7e125]: RECENT ACTIVITY
+                    - heading "Run history" [level=2] [ref=f7e126]
+                  - generic [ref=f7e127]: "2"
+                - list [ref=f7e203]:
+                  - listitem [ref=f7e431]:
+                    - button "normal_operations DAY schedule FEASIBLE — 20 scheduled · 5 unassigned" [ref=f7e432] [cursor=pointer]:
+                      - generic [ref=f7e433]:
+                        - strong [ref=f7e434]: normal_operations DAY schedule
+                        - generic "Valid schedule found; optimality not proven" [ref=f7e435]: FEASIBLE
+                      - generic [ref=f7e436]: —
+                      - generic [ref=f7e437]: 20 scheduled · 5 unassigned
+                  - listitem [ref=f7e204]:
+                    - button "normal_operations DAY schedule FAILED — 23 scheduled · 2 unassigned" [ref=f7e205] [cursor=pointer]:
+                      - generic [ref=f7e206]:
+                        - strong [ref=f7e207]: normal_operations DAY schedule
+                        - generic [ref=f7e208]: FAILED
+                      - generic [ref=f7e209]: —
+                      - generic [ref=f7e210]: 23 scheduled · 2 unassigned
+          - dialog "TSK-2026-120" [ref=f7e438]:
+            - generic [ref=f7e439]:
+              - generic [ref=f7e440]:
+                - paragraph [ref=f7e441]: ASSIGNMENT INSPECTOR
+                - heading "TSK-2026-120" [level=2] [ref=f7e442]
+                - paragraph [ref=f7e443]: Track Scour Mitigation near Bridge
+              - button "Close assignment inspector" [ref=f7e444] [cursor=pointer]: ×
+            - generic [ref=f7e445]:
+              - generic [ref=f7e446]:
+                - term [ref=f7e447]: Department
+                - definition [ref=f7e448]: ENG
+              - generic [ref=f7e449]:
+                - term [ref=f7e450]: Section
+                - definition [ref=f7e451]: SEC-04
+              - generic [ref=f7e452]:
+                - term [ref=f7e453]: Start (Asia/Kolkata)
+                - definition [ref=f7e454]: 22 Nov 2026, 00:00
+              - generic [ref=f7e455]:
+                - term [ref=f7e456]: End (Asia/Kolkata)
+                - definition [ref=f7e457]: 22 Nov 2026, 03:00
+              - generic [ref=f7e458]:
+                - term [ref=f7e459]: Resources
+                - definition [ref=f7e460]: CREW-ENG-01
+              - generic [ref=f7e461]:
+                - term [ref=f7e462]: Priority
+                - definition [ref=f7e463]: HIGH · 68.33
+              - generic [ref=f7e464]:
+                - term [ref=f7e465]: Compatible group
+                - definition [ref=f7e466]: None
+              - generic [ref=f7e467]:
+                - term [ref=f7e468]: Data source
+                - definition [ref=f7e469]: SIMULATED / DERIVED
+            - paragraph [ref=f7e470]: SIMULATED planning output; requires authorised operational review.

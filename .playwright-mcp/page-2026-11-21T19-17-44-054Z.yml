@@ -1,0 +1,162 @@
+- generic [ref=f7e3]:
+  - banner "Simulation disclaimer" [ref=f7e4]:
+    - generic [ref=f7e7]: DEMO SIMULATION — NOT LIVE RAILWAY DATA
+  - generic [ref=f7e8]:
+    - navigation "Main navigation" [ref=f7e9]:
+      - generic [ref=f7e10]:
+        - generic [ref=f7e14]: RailSync
+        - button "Collapse sidebar" [ref=f7e15] [cursor=pointer]
+      - list [ref=f7e18]:
+        - listitem [ref=f7e19]:
+          - link "Overview" [ref=f7e20] [cursor=pointer]:
+            - /url: /
+        - listitem [ref=f7e25]:
+          - link "Live Operations" [ref=f7e26] [cursor=pointer]:
+            - /url: /operations
+        - listitem [ref=f7e31]:
+          - link "Maintenance" [ref=f7e32] [cursor=pointer]:
+            - /url: /maintenance
+        - listitem [ref=f7e37]:
+          - link "AI Prioritisation" [ref=f7e38] [cursor=pointer]:
+            - /url: /prioritisation
+        - listitem [ref=f7e43]:
+          - link "Block Scheduling" [ref=f7e44] [cursor=pointer]:
+            - /url: /scheduling
+        - listitem [ref=f7e49]:
+          - link "Conflicts" [ref=f7e50] [cursor=pointer]:
+            - /url: /conflicts
+        - listitem [ref=f7e55]:
+          - link "Reports" [ref=f7e56] [cursor=pointer]:
+            - /url: /reports
+        - listitem [ref=f7e61]:
+          - link "Data & Simulation" [ref=f7e62] [cursor=pointer]:
+            - /url: /data-simulation
+        - listitem [ref=f7e68]:
+          - link "Settings" [ref=f7e69] [cursor=pointer]:
+            - /url: /settings
+      - generic [ref=f7e74]: v0.1.0 · SIMULATED
+    - generic [ref=f7e75]:
+      - banner [ref=f7e76]:
+        - generic [ref=f7e77]:
+          - generic [ref=f7e80]: Central Demo Division
+          - generic [ref=f7e81]: ·
+          - generic [ref=f7e82]: SIMULATED
+        - generic "API connected" [ref=f7e83]: API
+        - generic "Simulation time" [ref=f7e86]: "SIM: --:--"
+        - button "Notifications (not yet implemented)" [disabled] [ref=f7e87]
+        - button "Logout" [ref=f7e90] [cursor=pointer]:
+          - generic [ref=f7e94]: PLANNER
+      - main [ref=f7e95]:
+        - generic [ref=f7e96]:
+          - generic [ref=f7e97]:
+            - generic [ref=f7e98]:
+              - paragraph [ref=f7e99]: SIMULATED PLANNING
+              - heading "Block Scheduling" [level=1] [ref=f7e100]
+              - paragraph [ref=f7e101]: Review candidate maintenance windows and generate a validated demo proposal.
+            - generic [ref=f7e102]: SIMULATED
+          - generic [ref=f7e103]: SIMULATED planning data only — this proposal is not a real block authorisation or safety approval.
+          - generic [ref=f7e105]:
+            - generic [ref=f7e106]:
+              - generic [ref=f7e107]: Corridor
+              - combobox "Corridor" [ref=f7e108]:
+                - option "DEMO-CORRIDOR-01 · Central Demo Division — SIMULATED" [selected]
+            - generic [ref=f7e109]:
+              - generic [ref=f7e110]: Planning date
+              - textbox "Planning date" [ref=f7e111]: 2026-11-22
+            - generic [ref=f7e112]:
+              - generic [ref=f7e113]: Horizon
+              - combobox "Horizon" [ref=f7e114]:
+                - option "DAY" [selected]
+                - option "WEEK"
+                - option "MONTH"
+            - generic [ref=f7e129]:
+              - button "Optimisation settings" [ref=f7e130] [cursor=pointer]
+              - button "Generate schedule" [ref=f7e131] [cursor=pointer]
+          - button "Configure solver weights and bonuses" [ref=f7e133] [cursor=pointer]
+          - generic [ref=f7e115]:
+            - generic [ref=f7e116]:
+              - region "Schedule run result" [ref=f7e135]:
+                - generic [ref=f7e136]:
+                  - generic [ref=f7e137]:
+                    - paragraph [ref=f7e138]: RUN RESULT
+                    - heading "normal_operations DAY schedule" [level=2] [ref=f7e139]
+                    - paragraph [ref=f7e140]: Created 22 Nov 2026, 00:46
+                  - generic [ref=f7e141]:
+                    - generic [ref=f7e142]: FAILED
+                    - generic [ref=f7e143]: INVALID
+                    - generic [ref=f7e144]: SIMULATED
+                - generic [ref=f7e145]:
+                  - generic [ref=f7e146]:
+                    - generic [ref=f7e147]: Solver time
+                    - strong [ref=f7e148]: 15,477 ms
+                  - generic [ref=f7e149]:
+                    - generic [ref=f7e150]: Total time
+                    - strong [ref=f7e151]: 16,421 ms
+                  - generic [ref=f7e152]:
+                    - generic [ref=f7e153]: Scheduled
+                    - strong [ref=f7e154]: "23"
+                  - generic [ref=f7e155]:
+                    - generic [ref=f7e156]: Unassigned
+                    - strong [ref=f7e157]: "2"
+                - paragraph [ref=f7e158]: Proposed demo schedule — requires authorised operational review.
+              - generic [ref=f7e159]:
+                - button "Validate" [ref=f7e160] [cursor=pointer]
+                - button "Save draft" [disabled] [ref=f7e161]
+              - alert [ref=f7e162]:
+                - generic [aria-hidden] [ref=f7e163]: "!"
+                - generic [ref=f7e164]:
+                  - heading "No valid schedule" [level=2] [ref=f7e165]
+                  - paragraph [ref=f7e166]: Validation failed. No assignments are shown as a valid plan.
+                  - paragraph [ref=f7e167]: Assignments are withheld so an invalid or unproven result cannot be presented as a valid plan.
+            - complementary [ref=f7e121]:
+              - region "Unassigned tasks" [ref=f7e168]:
+                - generic [ref=f7e169]:
+                  - generic [ref=f7e170]:
+                    - paragraph [ref=f7e171]: TASKS NEEDING REVIEW
+                    - heading "Unassigned tasks" [level=2] [ref=f7e172]
+                  - generic [ref=f7e173]: "2"
+                - list [ref=f7e174]:
+                  - listitem [ref=f7e175]:
+                    - generic [ref=f7e176]:
+                      - strong [ref=f7e177]: TSK-2026-108
+                      - generic [ref=f7e178]: ENG
+                    - paragraph [ref=f7e179]: Turnout Diamond Crossing Renewal
+                    - generic [ref=f7e180]: UNKNOWN
+                    - paragraph [ref=f7e181]: The available evidence does not establish one exact blocking cause. Multiple constraints may contribute.
+                    - generic [ref=f7e182]: "Heuristic: review traffic, windows, resources, and section interactions together."
+                  - listitem [ref=f7e183]:
+                    - generic [ref=f7e184]:
+                      - strong [ref=f7e185]: TSK-2026-111
+                      - generic [ref=f7e186]: ENG
+                    - paragraph [ref=f7e187]: Ballast Cleaning Machine Run
+                    - generic [ref=f7e188]: UNKNOWN
+                    - paragraph [ref=f7e189]: The available evidence does not establish one exact blocking cause. Multiple constraints may contribute.
+                    - generic [ref=f7e190]: "Heuristic: review traffic, windows, resources, and section interactions together."
+              - region "Conflict summary" [ref=f7e191]:
+                - generic [ref=f7e192]:
+                  - generic [ref=f7e193]:
+                    - paragraph [ref=f7e194]: VALIDATION
+                    - heading "Conflict summary" [level=2] [ref=f7e195]
+                  - generic [ref=f7e196]: "7"
+                - generic [ref=f7e197]:
+                  - generic [ref=f7e198]:
+                    - text: Hard violations
+                    - strong [ref=f7e199]: "5"
+                  - generic [ref=f7e200]:
+                    - text: Persisted conflict records
+                    - strong [ref=f7e201]: "7"
+                  - paragraph [ref=f7e202]: Unassigned-task reasons explain planning outcomes; they are not all hard violations.
+              - region "Run history" [ref=f7e122]:
+                - generic [ref=f7e123]:
+                  - generic [ref=f7e124]:
+                    - paragraph [ref=f7e125]: RECENT ACTIVITY
+                    - heading "Run history" [level=2] [ref=f7e126]
+                  - generic [ref=f7e127]: "1"
+                - list [ref=f7e203]:
+                  - listitem [ref=f7e204]:
+                    - button "normal_operations DAY schedule FAILED — 23 scheduled · 2 unassigned" [ref=f7e205] [cursor=pointer]:
+                      - generic [ref=f7e206]:
+                        - strong [ref=f7e207]: normal_operations DAY schedule
+                        - generic [ref=f7e208]: FAILED
+                      - generic [ref=f7e209]: —
+                      - generic [ref=f7e210]: 23 scheduled · 2 unassigned

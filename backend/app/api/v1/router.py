@@ -7,7 +7,15 @@ Milestone 0: health endpoints only.
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import auth, health, reference, simulation
+from app.api.v1.endpoints import (
+    ai_priority,
+    auth,
+    health,
+    maintenance,
+    reference,
+    scheduling,
+    simulation,
+)
 
 api_router = APIRouter()
 
@@ -22,3 +30,12 @@ api_router.include_router(reference.router, tags=["reference"])
 
 # Train operations and deterministic simulation
 api_router.include_router(simulation.router, tags=["simulation"])
+
+# Maintenance tasks, assets, imports, and audit history
+api_router.include_router(maintenance.router, tags=["maintenance"])
+
+# AI priority rules and synthetic-label model
+api_router.include_router(ai_priority.router, tags=["ai-prioritisation"])
+
+# Schedule runs, validation, and draft state
+api_router.include_router(scheduling.router, tags=["scheduling"])
