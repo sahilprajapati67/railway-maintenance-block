@@ -6,7 +6,15 @@ import uuid
 from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictInt,
+    field_validator,
+    model_validator,
+)
 
 
 # ── Generic Pagination Wrapper ────────────────────────────────────────────────
@@ -39,6 +47,83 @@ class UserResponse(BaseModel):
     role: str
     department_id: uuid.UUID | None
     is_active: bool
+
+
+class AdminUserResponse(BaseModel):
+    id: uuid.UUID
+    email: str
+    full_name: str | None
+    role: str
+    department_id: uuid.UUID | None
+    department_name: str | None
+    is_active: bool
+
+
+class AdminUserCreateRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+    full_name: str | None = Field(default=None, max_length=160)
+    role: Literal["ADMIN", "PLANNER", "DEPARTMENT_COORDINATOR", "REVIEWER"]
+    department_id: uuid.UUID | None = None
+    password: str = Field(min_length=12)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if normalized.count("@") != 1 or any(character.isspace() for character in normalized):
+            raise ValueError("email must be a valid email address")
+        local_part, domain = normalized.split("@")
+        if not local_part or "." not in domain or domain.startswith(".") or domain.endswith("."):
+            raise ValueError("email must be a valid email address")
+        return normalized
+
+    @field_validator("full_name")
+    @classmethod
+    def normalize_full_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        return normalized or None
+
+    @field_validator("password")
+    @classmethod
+    def validate_password_policy(cls, value: str) -> str:
+        if not any(character.isupper() for character in value):
+            raise ValueError("password must contain an uppercase letter")
+        if not any(character.islower() for character in value):
+            raise ValueError("password must contain a lowercase letter")
+        if not any(character.isdigit() for character in value):
+            raise ValueError("password must contain a digit")
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("password must not exceed 72 UTF-8 bytes")
+        return value
+
+
+class AdminUserStatusRequest(BaseModel):
+    is_active: StrictBool
+
+
+class SchedulerDefaultsResponse(BaseModel):
+    default_time_limit_seconds: int
+    max_time_limit_seconds: int
+    safety_buffer_minutes: int
+    minimum_window_minutes: int
+    window_edge_proximity_minutes: int
+    default_objective_weights: dict[str, int]
+    thresholds: dict[str, float | int]
+
+
+class SystemSettingsResponse(BaseModel):
+    app_version: str
+    environment: str
+    api_status: str
+    database_status: str
+    readiness_status: Literal["READY", "MIGRATIONS_PENDING"]
+    migration_state: Literal["CURRENT", "PENDING"]
+    current_migration_heads: list[str]
+    expected_migration_heads: list[str]
+    connector_backend: str
+    scheduler_defaults: SchedulerDefaultsResponse
 
 
 # ── Reference Schemas ─────────────────────────────────────────────────────────
@@ -399,6 +484,20 @@ class WhatIfRequest(BaseModel):
     change_penalty: StrictInt | None = Field(default=None, ge=0, le=1_000_000)
 
 
+class ConflictStatusUpdate(BaseModel):
+    status: Literal["OPEN", "RESOLVED", "DISMISSED"]
+    comment: str | None = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def validate_status_comment(self):
+        if self.comment is not None:
+            normalized = self.comment.strip()
+            object.__setattr__(self, "comment", normalized or None)
+        if self.status == "DISMISSED" and not self.comment:
+            raise ValueError("comment is required when status is DISMISSED")
+        return self
+
+
 class ScheduleTimelineSection(BaseModel):
     id: uuid.UUID
     code: str
@@ -443,6 +542,69 @@ class ScheduleTimelineResponse(BaseModel):
     provenance: dict[str, Any]
 
 
+class ApprovalSubmitResponse(BaseModel):
+    schedule_run_id: uuid.UUID
+    review_status: Literal["SUBMITTED"]
+    submitted_by: uuid.UUID
+    submitted_at: datetime
+    demo_disclaimer: str = (
+        "Demo approval only — not a railway operational authorisation. "
+        "Requires authorised operational review."
+    )
+
+
+class ApprovalDecisionRequest(BaseModel):
+    schedule_run_id: uuid.UUID
+    decision: Literal["APPROVED", "REJECTED", "CHANGES_REQUESTED"]
+    comment: str | None = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def validate_decision_comment(self):
+        if self.comment is not None:
+            normalized = self.comment.strip()
+            object.__setattr__(self, "comment", normalized or None)
+        if self.decision in {"REJECTED", "CHANGES_REQUESTED"} and not self.comment:
+            raise ValueError(f"comment is required when decision is {self.decision}")
+        return self
+
+
+class ApprovalResponse(BaseModel):
+    id: uuid.UUID
+    schedule_run_id: uuid.UUID
+    reviewer_id: uuid.UUID
+    decision: Literal["APPROVED", "REJECTED", "CHANGES_REQUESTED"]
+    comment: str | None
+    decided_at: datetime
+    demo_disclaimer: str = (
+        "Demo approval only — not a railway operational authorisation. "
+        "Requires authorised operational review."
+    )
+
+
+class ApprovalQueueResponse(BaseModel):
+    items: list[dict[str, Any]]
+    page: int
+    page_size: int
+    total: int
+    demo_disclaimer: str = (
+        "Demo approval only — not a railway operational authorisation. "
+        "Requires authorised operational review."
+    )
+
+
+class ApprovalHistoryResponse(BaseModel):
+    items: list[ApprovalResponse]
+    demo_disclaimer: str = (
+        "Demo approval only — not a railway operational authorisation. "
+        "Requires authorised operational review."
+    )
+
+
+class AlertStatusUpdate(BaseModel):
+    status: Literal["ACKNOWLEDGED", "RESOLVED"]
+    comment: str | None = Field(default=None, max_length=1000)
+
+
 class PriorityExplanationFactor(BaseModel):
     factor: str
     value: str | int | float
@@ -462,8 +624,9 @@ class PriorityResultResponse(BaseModel):
     model_version: str
     feature_values: dict[str, Any] | None = None
     explanation: list[dict[str, Any]]
+    rule_reference: dict[str, Any] | None = None
+    notices: list[str] = Field(default_factory=list)
     data_status: str = "SIMULATED"
-    synthetic_disclosure: str | None = None
     created_at: datetime
 
 
@@ -509,3 +672,43 @@ class TrainPositionResponse(BaseModel):
     current_edge_id: uuid.UUID | None
     simulation_time: datetime
     data_status: str = "SIMULATED"
+
+
+class SectionLiveStatus(BaseModel):
+    section_id: uuid.UUID
+    section_code: str
+    status: Literal[
+        "NORMAL", "OCCUPIED", "PLANNED_MAINTENANCE", "ACTIVE_MAINTENANCE", "RESTRICTED"
+    ]
+    train_ids: list[str] = Field(default_factory=list)
+    active_block_ids: list[uuid.UUID] = Field(default_factory=list)
+    planned_block_ids: list[uuid.UUID] = Field(default_factory=list)
+
+
+class WorksiteMarkerResponse(BaseModel):
+    task_id: uuid.UUID
+    task_code: str
+    task_title: str
+    section_id: uuid.UUID
+    section_code: str
+    asset_id: uuid.UUID | None = None
+    asset_name: str | None = None
+    department_code: str
+    priority_band: str
+    priority_score: float | int
+    block_id: uuid.UUID
+    window_starts_at: datetime
+    window_ends_at: datetime
+    is_active: bool
+    coordinates: list[float]  # [lat, lon]
+
+
+class CorridorLiveStatusResponse(BaseModel):
+    corridor_id: uuid.UUID
+    at: datetime
+    source_schedule_run_id: uuid.UUID | None = None
+    source_schedule_run_name: str | None = None
+    data_status: str = "DERIVED"
+    provenance_note: str = "DERIVED from simulation and the latest proposal"
+    sections: list[SectionLiveStatus]
+    maintenance_worksites: list[WorksiteMarkerResponse]

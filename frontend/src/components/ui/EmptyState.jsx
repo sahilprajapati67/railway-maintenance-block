@@ -15,15 +15,10 @@ export default function EmptyState({ title, description, milestone, icon }) {
     <div
       role="status"
       aria-label={title}
-      className="
-        flex flex-col items-center justify-center
-        min-h-[280px] text-center
-        rounded-lg border border-dashed border-rs-border
-        bg-rs-surface px-8 py-12
-      "
+      className="empty-state"
     >
       {/* Icon */}
-      <div className="mb-4 text-rs-border">
+      <div className="empty-state-icon">
         {icon ?? (
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-12 h-12" aria-hidden="true">
             <path d="M3.375 3C2.339 3 1.5 3.84 1.5 4.875v.75c0 1.036.84 1.875 1.875 1.875h17.25c1.035 0 1.875-.84 1.875-1.875v-.75C22.5 3.839 21.66 3 20.625 3H3.375z" />
@@ -33,19 +28,16 @@ export default function EmptyState({ title, description, milestone, icon }) {
       </div>
 
       {/* Heading */}
-      <h3 className="text-rs-text font-medium text-base">{title}</h3>
+      <h3>{title}</h3>
 
       {/* Description */}
       {description && (
-        <p className="mt-2 text-rs-muted text-sm max-w-sm">{description}</p>
+        <p>{description}</p>
       )}
 
       {/* Milestone tag */}
       {milestone && (
-        <span className="
-          mt-4 inline-flex items-center px-2.5 py-0.5 rounded-full
-          text-xs font-medium bg-rs-elevated text-rs-muted border border-rs-border
-        ">
+        <span className="empty-state-tag">
           {milestone}
         </span>
       )}

@@ -1,5 +1,7 @@
 # 04 --- UI/UX Design Specification
 
+> **Note:** Visual direction superseded by `docs/12_UI_REDESIGN_SPEC.md`; functional requirements still apply.
+
 ## 1. Product visual direction
 
 Design RailSync as a modern railway operations control centre: dark,
@@ -43,14 +45,18 @@ Desktop-first for control-room usage, but responsive.
 
 ## 3. Dashboard --- Overview
 
-Top KPI row: - Trains in simulated corridor - Open maintenance tasks -
-Critical tasks - Proposed/active demo blocks - Schedule utilisation -
-Conflicts requiring attention
+KPI cards use the dashboard summary endpoint: trains in corridor, open
+tasks, critical tasks, latest valid schedule status, scheduled/unassigned
+counts, utilisation, open conflicts, open alerts, and on-time performance.
+Every card identifies its SIMULATED or DERIVED data status. Do not invent
+trends, sparklines, or percentage deltas without API-provided history.
 
-Main content: - Large railway operations map with selected corridor. -
-Live/simulated train movement. - Track status overlays. - Right panel
-with critical alerts and next maintenance windows. - Bottom timeline
-with train and work-block lanes. - Recent activity feed.
+Main content: a compact corridor map reusing Live Operations map layers and
+linking to the full map; the five most recent open alerts; next assigned
+maintenance windows from the latest valid run (or highest-scored open tasks
+when no valid run exists); and a readable recent activity feed. Each card
+provides loading, empty, and retryable error states and labels its data
+status. On-time performance shows its simulated delay threshold in a tooltip.
 
 Always show a persistent label:
 `DEMO SIMULATION — NOT LIVE RAILWAY DATA`.
@@ -219,3 +225,15 @@ Use precise wording: - "Simulated train position" - "Proposed
 maintenance block" - "Optimiser result" - "Requires authorised
 operational review" Avoid: - "Live Indian Railways tracking" - "Safe
 block approved by AI" - "Automatically authorised"
+
+## 15. Settings page
+
+- Show the authenticated user's name, email, role, and department from
+  `/auth/me`.
+- Show environment, health/readiness and migration state, connector backend,
+  and scheduler defaults as read-only values from `/settings/system`.
+- Show user creation and activation controls only to ADMIN users. Never render
+  credentials or password hashes; explain that an administrator cannot
+  deactivate their own account.
+- Do not show preference or theme toggles unless those preferences are
+  implemented and persisted.

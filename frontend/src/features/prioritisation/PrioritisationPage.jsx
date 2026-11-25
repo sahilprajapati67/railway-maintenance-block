@@ -9,6 +9,10 @@ import {
   YAxis,
 } from 'recharts'
 import { useCurrentUser } from '../../hooks/useMaintenance.js'
+import StatusPill from '../../components/ui/StatusPill.jsx'
+import DataBadge from '../../components/ui/DataBadge.jsx'
+import DeptTag from '../../components/ui/DeptTag.jsx'
+import './prioritisation.css'
 import {
   usePrioritisationDepartments,
   usePrioritisationModels,
@@ -33,7 +37,7 @@ function PriorityBand({ band }) {
   return (
     <span className={`priority-band priority-band-${band?.toLowerCase() ?? 'unknown'}`}>
       <span aria-hidden="true">{BAND_ICONS[band] ?? '•'}</span>
-      <span>{band ?? 'UNKNOWN'}</span>
+      <StatusPill status={band} label={band ?? 'UNKNOWN'} />
     </span>
   )
 }
@@ -56,11 +60,21 @@ function ResultsSkeleton() {
 function ExplanationDrawer({ taskId, onClose }) {
   const query = usePrioritisationTask(taskId)
   const result = query.data
-  const factors = result?.explanation ?? []
+  const isMl = result?.model_type === 'ML'
+  const factors = isMl
+    ? result?.rule_reference?.factors ?? []
+    : result?.explanation ?? []
   const chartData = factors
     .filter((factor) => Number.isFinite(Number(factor.contribution)))
     .map((factor) => ({
-      factor: factor.factor,
+      factor: ({
+        severity: 'Severity',
+        asset_criticality: 'Asset criticality',
+        urgency: 'Urgency',
+        overdue: 'Overdue',
+        impact: 'Operational impact',
+        condition_score: 'Condition score',
+      })[factor.factor] ?? factor.factor,
       contribution: Number(factor.contribution),
     }))
   const featureValues = result?.feature_values ?? {}
@@ -99,23 +113,30 @@ function ExplanationDrawer({ taskId, onClose }) {
             <p className="priority-safety-note">Planning aid only — not a safety assessment.</p>
 
             <section className="priority-detail-section" aria-labelledby="priority-factors-heading">
-              <h3 id="priority-factors-heading">Factor contributions</h3>
+              <h3 id="priority-factors-heading">
+                {isMl ? 'Rule-based reference breakdown' : 'Factor contributions'}
+              </h3>
               {chartData.length > 0 && (
                 <div
                   className="priority-chart"
                   role="img"
-                  aria-label={`Factor contribution chart: ${chartData.map((item) => `${item.factor} ${item.contribution} points`).join(', ')}`}
+                  aria-label={`${isMl ? 'Rule-based reference breakdown' : 'Factor contribution chart'}: ${chartData.map((item) => `${item.factor} ${item.contribution} points`).join(', ')}`}
                 >
                   <ResponsiveContainer width="100%" height={Math.max(150, chartData.length * 38)}>
                     <BarChart data={chartData} layout="vertical" margin={{ left: 18, right: 12, top: 4, bottom: 4 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#26354B" />
-                      <XAxis type="number" domain={[0, 'dataMax']} stroke="#91A0B7" />
-                      <YAxis dataKey="factor" type="category" width={118} stroke="#91A0B7" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+                      <XAxis type="number" domain={[0, 'dataMax']} stroke="var(--color-text-muted)" />
+                      <YAxis dataKey="factor" type="category" width={150} stroke="var(--color-text-muted)" />
                       <Tooltip />
-                      <Bar dataKey="contribution" fill="#A78BFA" radius={[0, 4, 4, 0]} />
+                      <Bar dataKey="contribution" fill="var(--color-ai)" radius={[0, 4, 4, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
+              )}
+              {isMl && result.rule_reference && (
+                <p className="priority-drawer-subtitle">
+                  {result.rule_reference.label}: {Number(result.rule_reference.score).toFixed(2)} / 100 · {result.rule_reference.priority_band}
+                </p>
               )}
               <ul className="priority-factor-list">
                 {factors.map((factor, index) => (
@@ -141,10 +162,15 @@ function ExplanationDrawer({ taskId, onClose }) {
             </section>
 
             <section className="priority-detail-section">
-              <h3>Scoring model</h3>
+              <h3>{isMl ? 'ML result' : 'Scoring model'}</h3>
               <p>{result.model_type} · {result.model_version}</p>
-              {result.model_type === 'ML' && (
-                <p className="priority-disclosure">Trained on synthetic labels — not real-world performance.</p>
+              {isMl && (
+                <>
+                  <p>{result.priority_band} · {Number(result.score).toFixed(2)} / 100</p>
+                  {(result.notices ?? []).map((notice) => (
+                    <p className="priority-disclosure" key={notice}>{notice}</p>
+                  ))}
+                </>
               )}
               {result.model_type === 'RULE_BASED' && (
                 <p className="priority-fallback">Rule-based fallback: {result.model_version}.</p>
@@ -355,13 +381,13 @@ export default function PrioritisationPage() {
                         <span>{result.title}</span>
                       </button>
                     </td>
-                    <td>{result.department_code}</td>
+                    <td><DeptTag code={result.department_code} /></td>
                     <td className="priority-score">{Number(result.score).toFixed(2)} / 100</td>
                     <td><PriorityBand band={result.priority_band} /></td>
                     <td><span>{result.model_type}</span><small>{result.model_version}</small></td>
                     <td>
                       <span className="priority-ai-badge">AI-generated</span>
-                      <span className="priority-provenance">{result.data_status}</span>
+                      <DataBadge type={result.data_status || 'DERIVED'} />
                     </td>
                   </tr>
                 ))}

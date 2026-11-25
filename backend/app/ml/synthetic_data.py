@@ -3,7 +3,6 @@
 import numpy as np
 import pandas as pd
 
-
 FEATURE_COLUMNS = [
     "severity_normalized",
     "asset_criticality_normalized",

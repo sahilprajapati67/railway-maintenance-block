@@ -245,6 +245,7 @@ class OrtoolsScheduler:
         random_seed: int = 42,
         stop_after_first_solution: bool = False,
         stability_reference: tuple[Assignment, ...] = (),
+        solution_hints: tuple[Assignment, ...] | None = None,
         change_penalty: int = 0,
     ) -> SchedulerResult:
         input_error = _validate_problem(problem)
@@ -529,7 +530,7 @@ class OrtoolsScheduler:
                 key=lambda item: (
                     item.window.starts_at,
                     item.window.ends_at,
-                    item.task.task_id,
+                    item.task.task_code or item.task.task_id,
                     item.window.window_id,
                 )
             )
@@ -615,6 +616,60 @@ class OrtoolsScheduler:
                     )
 
         seed_assignments = self._greedy_seed_assignments(task_windows_by_task)
+        if solution_hints is not None:
+            baseline_by_task = {item.task_id: item for item in solution_hints}
+            for task_id, windows in task_windows_by_task.items():
+                baseline = baseline_by_task.get(task_id)
+                if baseline is None:
+                    seed_assignments.pop(task_id, None)
+                    continue
+                hint = None
+                for task_window in windows:
+                    if task_window.task.section_id != baseline.section_id:
+                        continue
+                    if task_window.window.window_id != baseline.window_id and not (
+                        task_window.window.starts_at <= baseline.starts_at
+                        and baseline.ends_at <= task_window.window.ends_at
+                    ):
+                        continue
+                    if baseline.ends_at - baseline.starts_at != timedelta(
+                        minutes=task_window.task.duration_minutes
+                    ):
+                        continue
+                    start_minute = _minute_offset(
+                        baseline.starts_at,
+                        problem.planning_start_at,
+                        round_up=True,
+                    )
+                    start_domain = task_window.start.Proto().domain
+                    end_minute = start_minute + task_window.task.duration_minutes
+                    if (
+                        not start_domain[0] <= start_minute <= start_domain[-1]
+                        or problem.planning_start_at + timedelta(minutes=start_minute)
+                        != baseline.starts_at
+                    ):
+                        continue
+                    selected_choice = next(
+                        (
+                            choice
+                            for choice in task_window.resource_choices
+                            if choice.resource_ids == baseline.resource_ids
+                            and all(
+                                range_start <= start_minute and end_minute <= range_end
+                                for range_start, range_end in choice.availability_ranges
+                            )
+                        ),
+                        None,
+                    )
+                    if selected_choice is None:
+                        continue
+                    hint = (task_window, selected_choice, start_minute)
+                    break
+                if hint is None:
+                    seed_assignments.pop(task_id, None)
+                else:
+                    seed_assignments[task_id] = hint
+
         for task_window in task_windows:
             seed = seed_assignments.get(task_window.task.task_id)
             selected = seed is not None and seed[0] is task_window
@@ -622,7 +677,7 @@ class OrtoolsScheduler:
             selected_choice = seed[1] if selected else None
             for choice in task_window.resource_choices:
                 model.AddHint(choice.selected, int(choice is selected_choice))
-            if selected:
+            if selected and seed is not None:
                 model.AddHint(task_window.start, seed[2])
                 model.AddHint(
                     task_window.end, seed[2] + task_window.task.duration_minutes
@@ -645,23 +700,23 @@ class OrtoolsScheduler:
         model_build_time_ms = round((perf_counter() - model_build_started) * 1000)
         solver = cp_model.CpSolver()
         solver.parameters.max_time_in_seconds = effective_limit
+        test_mode = settings.app_env.lower() in {"test", "testing"}
         deterministic_limit = max_deterministic_time
-        if (
-            deterministic_limit is None
-            and settings.app_env.lower() in {"test", "testing"}
-        ):
+        if deterministic_limit is None and test_mode:
             deterministic_limit = settings.scheduler_test_max_deterministic_time
         if deterministic_limit is not None:
             if deterministic_limit <= 0:
                 raise ValueError("max_deterministic_time must be positive")
             solver.parameters.max_deterministic_time = deterministic_limit
-        solver.parameters.random_seed = random_seed
+        solver.parameters.random_seed = (
+            settings.scheduler_test_random_seed if test_mode else random_seed
+        )
         solver.parameters.num_search_workers = 1
         solver.parameters.stop_after_first_solution = stop_after_first_solution
         started = perf_counter()
         status_value = solver.Solve(model)
         elapsed_ms = round((perf_counter() - started) * 1000)
-        status = _SOLVER_STATUS_NAMES.get(status_value, "UNKNOWN")
+        status = _SOLVER_STATUS_NAMES.get(int(status_value), "UNKNOWN")
         if status not in {"OPTIMAL", "FEASIBLE"}:
             return SchedulerResult(
                 solver_status=status,
@@ -725,7 +780,7 @@ class OrtoolsScheduler:
             task_windows_by_task.items(),
             key=lambda item: (
                 -item[1][0].task.priority_score,
-                item[0],
+                item[1][0].task.task_code or item[0],
             ),
         )
         for task_id, windows in ordered_tasks:
@@ -734,6 +789,7 @@ class OrtoolsScheduler:
                 key=lambda item: (
                     item.window.starts_at,
                     item.window.disruption_cost,
+                    item.window.ends_at,
                     item.window.window_id,
                 ),
             ):

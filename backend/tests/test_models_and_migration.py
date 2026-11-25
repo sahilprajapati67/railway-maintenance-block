@@ -76,10 +76,15 @@ def test_db_engine():
 
 @pytest.fixture(scope="session")
 def alembic_cfg():
-    ini_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "alembic.ini"))
+    ini_path = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "alembic.ini")
+    )
     cfg = Config(ini_path)
     cfg.set_main_option("sqlalchemy.url", settings.test_database_url)
-    cfg.set_main_option("script_location", os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "migrations")))
+    cfg.set_main_option(
+        "script_location",
+        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "migrations")),
+    )
     return cfg
 
 
@@ -110,6 +115,86 @@ def test_migration_upgrade_downgrade(alembic_cfg, test_db_engine):
     with test_db_engine.connect() as conn:
         res = conn.execute(text("SELECT to_regclass('public.corridors');")).scalar()
         assert res is not None, "corridors table should exist after upgrade"
+        columns = set(
+            conn.execute(
+                text(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_schema = 'public' "
+                    "AND table_name = 'scheduling_conflicts'"
+                )
+            ).scalars()
+        )
+        assert {
+            "status_comment",
+            "status_updated_by",
+            "status_updated_at",
+        }.issubset(columns)
+        assert conn.execute(
+            text(
+                "SELECT 1 FROM pg_constraint "
+                "WHERE conname = 'chk_conflict_dismissed_comment'"
+            )
+        ).scalar_one_or_none()
+        run_columns = set(
+            conn.execute(
+                text(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_schema = 'public' AND table_name = 'schedule_runs'"
+                )
+            ).scalars()
+        )
+        alert_columns = set(
+            conn.execute(
+                text(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_schema = 'public' AND table_name = 'alerts'"
+                )
+            ).scalars()
+        )
+        assert {"submitted_by", "submitted_at"}.issubset(run_columns)
+        assert {"message", "deduplication_key"}.issubset(alert_columns)
+        assert conn.execute(
+            text(
+                "SELECT 1 FROM pg_constraint "
+                "WHERE conname = 'uq_alerts_deduplication_key'"
+            )
+        ).scalar_one_or_none()
+
+    command.downgrade(alembic_cfg, "2c7d91e4a6b8")
+    with test_db_engine.connect() as conn:
+        columns = set(
+            conn.execute(
+                text(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_schema = 'public' "
+                    "AND table_name = 'scheduling_conflicts'"
+                )
+            ).scalars()
+        )
+        assert (
+            not {
+                "status_comment",
+                "status_updated_by",
+                "status_updated_at",
+            }
+            & columns
+        )
+        for table_name, expected_columns in (
+            ("schedule_runs", {"submitted_by", "submitted_at"}),
+            ("alerts", {"message", "deduplication_key"}),
+        ):
+            table_columns = set(
+                conn.execute(
+                    text(
+                        "SELECT column_name FROM information_schema.columns "
+                        "WHERE table_schema = 'public' AND table_name = :table_name"
+                    ),
+                    {"table_name": table_name},
+                ).scalars()
+            )
+            assert not expected_columns & table_columns
+
+    command.upgrade(alembic_cfg, "head")
 
 
 def test_repository_round_trips(db_session: Session):
@@ -192,8 +277,12 @@ def test_unique_constraint_task_code(db_session: Session):
     db_session.add(corr)
     db_session.flush()
 
-    s1 = Station(code=f"S-{uuid.uuid4().hex[:4]}", name="S1", latitude=20.0, longitude=75.0)
-    s2 = Station(code=f"S-{uuid.uuid4().hex[:4]}", name="S2", latitude=20.5, longitude=75.5)
+    s1 = Station(
+        code=f"S-{uuid.uuid4().hex[:4]}", name="S1", latitude=20.0, longitude=75.0
+    )
+    s2 = Station(
+        code=f"S-{uuid.uuid4().hex[:4]}", name="S2", latitude=20.5, longitude=75.5
+    )
     db_session.add_all([s1, s2])
     db_session.flush()
 
@@ -254,7 +343,12 @@ def test_unique_constraint_route_edge_sequence(db_session: Session):
     db_session.add(corr)
     db_session.flush()
 
-    route = Route(code=f"R-{uuid.uuid4().hex[:4]}", name="Route 1", corridor_id=corr.id, total_distance_km=50.0)
+    route = Route(
+        code=f"R-{uuid.uuid4().hex[:4]}",
+        name="Route 1",
+        corridor_id=corr.id,
+        total_distance_km=50.0,
+    )
     db_session.add(route)
     db_session.flush()
 
@@ -272,20 +366,37 @@ def test_unique_constraint_route_edge_sequence(db_session: Session):
 def test_unique_constraint_schedule_assignment_task(db_session: Session):
     """A task can be assigned at most once within a given schedule run."""
     corr = Corridor(code=f"C-{uuid.uuid4().hex[:6]}", name="C", is_demo=True)
-    dept = DepartmentRepository(db_session).get_by_code("ENG") or Department(code="ENG", name="Engineering")
+    dept = DepartmentRepository(db_session).get_by_code("ENG") or Department(
+        code="ENG", name="Engineering"
+    )
     db_session.add_all([corr, dept])
     db_session.flush()
 
-    s1 = Station(code=f"S-{uuid.uuid4().hex[:4]}", name="S1", latitude=20.0, longitude=75.0)
-    s2 = Station(code=f"S-{uuid.uuid4().hex[:4]}", name="S2", latitude=20.5, longitude=75.5)
+    s1 = Station(
+        code=f"S-{uuid.uuid4().hex[:4]}", name="S1", latitude=20.0, longitude=75.0
+    )
+    s2 = Station(
+        code=f"S-{uuid.uuid4().hex[:4]}", name="S2", latitude=20.5, longitude=75.5
+    )
     db_session.add_all([s1, s2])
     db_session.flush()
 
-    sec = RailwaySection(corridor_id=corr.id, from_station_id=s1.id, to_station_id=s2.id, section_code=f"S-{uuid.uuid4().hex[:4]}", distance_km=20.0)
+    sec = RailwaySection(
+        corridor_id=corr.id,
+        from_station_id=s1.id,
+        to_station_id=s2.id,
+        section_code=f"S-{uuid.uuid4().hex[:4]}",
+        distance_km=20.0,
+    )
     db_session.add(sec)
     db_session.flush()
 
-    asset = Asset(asset_code=f"A-{uuid.uuid4().hex[:4]}", asset_type="TRACK", name="A", section_id=sec.id)
+    asset = Asset(
+        asset_code=f"A-{uuid.uuid4().hex[:4]}",
+        asset_type="TRACK",
+        name="A",
+        section_id=sec.id,
+    )
     db_session.add(asset)
     db_session.flush()
 
@@ -307,14 +418,41 @@ def test_unique_constraint_schedule_assignment_task(db_session: Session):
     future = datetime.fromtimestamp(now.timestamp() + 3600, tz=timezone.utc)
     future2 = datetime.fromtimestamp(now.timestamp() + 7200, tz=timezone.utc)
 
-    block1 = MaintenanceBlock(block_code=f"B1-{uuid.uuid4().hex[:4]}", section_id=sec.id, starts_at=now, ends_at=future)
-    block2 = MaintenanceBlock(block_code=f"B2-{uuid.uuid4().hex[:4]}", section_id=sec.id, starts_at=future, ends_at=future2)
-    srun = ScheduleRun(name="Run 1", corridor_id=corr.id, planning_start_at=now, planning_end_at=future2)
+    block1 = MaintenanceBlock(
+        block_code=f"B1-{uuid.uuid4().hex[:4]}",
+        section_id=sec.id,
+        starts_at=now,
+        ends_at=future,
+    )
+    block2 = MaintenanceBlock(
+        block_code=f"B2-{uuid.uuid4().hex[:4]}",
+        section_id=sec.id,
+        starts_at=future,
+        ends_at=future2,
+    )
+    srun = ScheduleRun(
+        name="Run 1",
+        corridor_id=corr.id,
+        planning_start_at=now,
+        planning_end_at=future2,
+    )
     db_session.add_all([block1, block2, srun])
     db_session.flush()
 
-    a1 = ScheduleAssignment(schedule_run_id=srun.id, task_id=task.id, block_id=block1.id, starts_at=now, ends_at=future)
-    a2 = ScheduleAssignment(schedule_run_id=srun.id, task_id=task.id, block_id=block2.id, starts_at=future, ends_at=future2)
+    a1 = ScheduleAssignment(
+        schedule_run_id=srun.id,
+        task_id=task.id,
+        block_id=block1.id,
+        starts_at=now,
+        ends_at=future,
+    )
+    a2 = ScheduleAssignment(
+        schedule_run_id=srun.id,
+        task_id=task.id,
+        block_id=block2.id,
+        starts_at=future,
+        ends_at=future2,
+    )
     db_session.add(a1)
     db_session.commit()
 
@@ -330,7 +468,12 @@ def test_check_constraint_route_edge_length_positive(db_session: Session):
     db_session.add(corr)
     db_session.flush()
 
-    route = Route(code=f"R-{uuid.uuid4().hex[:4]}", name="R", corridor_id=corr.id, total_distance_km=10.0)
+    route = Route(
+        code=f"R-{uuid.uuid4().hex[:4]}",
+        name="R",
+        corridor_id=corr.id,
+        total_distance_km=10.0,
+    )
     db_session.add(route)
     db_session.flush()
 
@@ -347,12 +490,22 @@ def test_check_constraint_asset_condition_score(db_session: Session):
     db_session.add(corr)
     db_session.flush()
 
-    s1 = Station(code=f"S-{uuid.uuid4().hex[:4]}", name="S1", latitude=20.0, longitude=75.0)
-    s2 = Station(code=f"S-{uuid.uuid4().hex[:4]}", name="S2", latitude=20.5, longitude=75.5)
+    s1 = Station(
+        code=f"S-{uuid.uuid4().hex[:4]}", name="S1", latitude=20.0, longitude=75.0
+    )
+    s2 = Station(
+        code=f"S-{uuid.uuid4().hex[:4]}", name="S2", latitude=20.5, longitude=75.5
+    )
     db_session.add_all([s1, s2])
     db_session.flush()
 
-    sec = RailwaySection(corridor_id=corr.id, from_station_id=s1.id, to_station_id=s2.id, section_code=f"S-{uuid.uuid4().hex[:4]}", distance_km=20.0)
+    sec = RailwaySection(
+        corridor_id=corr.id,
+        from_station_id=s1.id,
+        to_station_id=s2.id,
+        section_code=f"S-{uuid.uuid4().hex[:4]}",
+        distance_km=20.0,
+    )
     db_session.add(sec)
     db_session.flush()
 
@@ -378,7 +531,12 @@ def test_parent_run_id_self_reference(db_session: Session):
     now = datetime.now(timezone.utc)
     future = datetime.fromtimestamp(now.timestamp() + 3600, tz=timezone.utc)
 
-    baseline = ScheduleRun(name="Baseline Schedule", corridor_id=corr.id, planning_start_at=now, planning_end_at=future)
+    baseline = ScheduleRun(
+        name="Baseline Schedule",
+        corridor_id=corr.id,
+        planning_start_at=now,
+        planning_end_at=future,
+    )
     db_session.add(baseline)
     db_session.commit()
     db_session.refresh(baseline)
@@ -433,7 +591,9 @@ def test_insert_and_query_alert(db_session: Session):
         corridor_id=corr.id,
         category="TRAIN_DELAY_BLOCK_IMPACT",
         severity="WARNING",
+        message="SIMULATED train delay impact",
         status="OPEN",
+        deduplication_key=uuid.uuid4().hex,
         payload={"train_number": "DEMO-12001", "impact_minutes": 25},
         data_source_type="SIMULATED",
     )
@@ -452,8 +612,12 @@ def test_invalid_status_enum_rejected(db_session: Session):
     db_session.add(corr)
     db_session.flush()
 
-    s1 = Station(code=f"S-{uuid.uuid4().hex[:4]}", name="S1", latitude=20.0, longitude=75.0)
-    s2 = Station(code=f"S-{uuid.uuid4().hex[:4]}", name="S2", latitude=20.5, longitude=75.5)
+    s1 = Station(
+        code=f"S-{uuid.uuid4().hex[:4]}", name="S1", latitude=20.0, longitude=75.0
+    )
+    s2 = Station(
+        code=f"S-{uuid.uuid4().hex[:4]}", name="S2", latitude=20.5, longitude=75.5
+    )
     db_session.add_all([s1, s2])
     db_session.flush()
 

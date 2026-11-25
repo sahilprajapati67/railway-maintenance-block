@@ -5,6 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 
+DEFAULT_SAFETY_BUFFER_MINUTES = 5
+DEFAULT_MIN_WINDOW_MINUTES = 30
+
 
 @dataclass(frozen=True)
 class RouteEdgeInput:
@@ -106,10 +109,10 @@ class SchedulingProblem:
     compatible_department_pairs: frozenset[tuple[str, str]] = frozenset()
     required_task_ids: frozenset[str] = frozenset()
     missing_traffic_section_ids: frozenset[str] = frozenset()
-    safety_buffer_minutes: int = 5
+    safety_buffer_minutes: int = DEFAULT_SAFETY_BUFFER_MINUTES
     objective_weights: ObjectiveWeights = field(default_factory=ObjectiveWeights)
     section_ids: frozenset[str] = frozenset()
-    min_window_minutes: int = 30
+    min_window_minutes: int = DEFAULT_MIN_WINDOW_MINUTES
     raw_train_runs: tuple[TrainRunInput, ...] = ()
 
 

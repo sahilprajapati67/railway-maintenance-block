@@ -8,12 +8,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
-from app.core.database import get_db
 from app.core.config import settings
+from app.core.database import get_db
 from app.models.entities import MaintenanceTask, PriorityResult, User
 from app.schemas.schemas import PaginatedResponse, PriorityRunRequest
 from app.services.priority_service import PriorityService
-
 
 router = APIRouter()
 
@@ -31,6 +30,14 @@ def _response(result: PriorityResult) -> dict:
     feature_values = result.feature_values or {}
     task = result.task
     result_explanation = result.explanation if isinstance(result.explanation, dict) else {}
+    is_ml = result.model_type == "ML"
+    notices = result_explanation.get("notices")
+    if notices is None:
+        notices = (
+            ["Synthetic-label experimental model; results are not more accurate than rules."]
+            if is_ml
+            else []
+        )
     return {
         "id": result.id,
         "task_id": result.task_id,
@@ -44,10 +51,13 @@ def _response(result: PriorityResult) -> dict:
         "model_type": result.model_type,
         "model_version": result.model_version,
         "feature_values": feature_values,
-        "explanation": _explanation(result),
+        "explanation": [] if is_ml else _explanation(result),
+        "rule_reference": (
+            result_explanation.get("rule_reference") if is_ml else None
+        ),
         "as_of": result_explanation.get("as_of"),
+        "notices": notices,
         "data_status": "SIMULATED",
-        "synthetic_disclosure": "synthetic labels" if result.model_type == "ML" else None,
         "created_at": result.created_at,
     }
 

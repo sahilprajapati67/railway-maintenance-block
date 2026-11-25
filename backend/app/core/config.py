@@ -8,9 +8,11 @@ DATABASE_URL.
 
 from pathlib import Path
 
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
+_DEFAULT_SECRET_KEY = "insecure_dev_key_replace_in_production_min_32_chars"
 
 
 class Settings(BaseSettings):
@@ -23,8 +25,10 @@ class Settings(BaseSettings):
     # ── Application ───────────────────────────────────────────────────────────
     app_env: str = "development"
     api_v1_prefix: str = "/api/v1"
-    secret_key: str = "insecure_dev_key_replace_in_production_min_32_chars"
+    secret_key: str = _DEFAULT_SECRET_KEY
     log_level: str = "INFO"
+    login_rate_limit_enabled: bool = True
+    login_attempts_per_minute: int = Field(default=5, ge=1)
 
     # ── Database ──────────────────────────────────────────────────────────────
     database_url: str = (
@@ -51,7 +55,13 @@ class Settings(BaseSettings):
     scheduler_time_limit_seconds: int = 8
     scheduler_max_time_limit_seconds: int = 30
     scheduler_test_max_deterministic_time: float | None = None
+    scheduler_test_random_seed: int = 42
     max_candidate_pairs: int = 5000
+
+    # ── Dashboard and alerts (D-07, D-17) ────────────────────────────────────
+    alert_low_utilisation_threshold_pct: float = Field(default=40.0, ge=0, le=100)
+    dashboard_on_time_delay_threshold_minutes: int = Field(default=5, ge=0)
+    asset_health_threshold: float = Field(default=50.0, ge=0, le=100)
 
     # ── Connectors (D-06) ─────────────────────────────────────────────────────
     connector_backend: str = "simulated"
@@ -69,6 +79,16 @@ class Settings(BaseSettings):
     }
     priority_overdue_cap_days: int = 30
     priority_model_dir: str = str(_REPOSITORY_ROOT / "data" / "models")
+
+    @model_validator(mode="after")
+    def require_production_secret(self):
+        if self.app_env.lower() == "production" and (
+            not self.secret_key.strip() or self.secret_key == _DEFAULT_SECRET_KEY
+        ):
+            raise ValueError(
+                "SECRET_KEY must be set to a non-default value in production"
+            )
+        return self
 
 
 # Module-level singleton — import this everywhere.

@@ -1,0 +1,191 @@
+.conflicts-page {
+  min-width: 0;
+}
+
+.conflicts-run-panel {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.conflicts-results-panel {
+  min-width: 0;
+}
+
+.conflicts-results-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.conflicts-results-header h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.conflicts-results-header p {
+  margin: 5px 0 0;
+  color: var(--rs-muted);
+  font-size: 10px;
+}
+
+.conflicts-readonly-label {
+  color: var(--rs-muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.conflicts-empty {
+  border: 1px dashed var(--rs-border);
+  border-radius: 7px;
+  padding: 18px;
+  color: var(--rs-muted);
+  text-align: center;
+}
+
+.conflicts-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.conflicts-table {
+  width: 100%;
+  min-width: 980px;
+  border-collapse: collapse;
+  font-size: 10px;
+  text-align: left;
+}
+
+.conflicts-table th,
+.conflicts-table td {
+  border-bottom: 1px solid var(--rs-border);
+  padding: 9px 7px;
+  vertical-align: top;
+}
+
+.conflicts-table th {
+  color: var(--rs-muted);
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.conflicts-table td {
+  color: var(--rs-text);
+  overflow-wrap: anywhere;
+}
+
+.conflicts-table td > span {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.conflicts-heuristic-label {
+  color: var(--rs-cyan);
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.conflict-severity,
+.conflict-status {
+  display: inline-block;
+  border: 1px solid var(--rs-border);
+  border-radius: 999px;
+  padding: 3px 7px;
+  color: var(--rs-text);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.conflict-severity-critical,
+.conflict-status-dismissed {
+  border-color: color-mix(in srgb, var(--color-danger) 50%, transparent);
+}
+
+.conflict-severity-warning,
+.conflict-status-open {
+  border-color: color-mix(in srgb, var(--color-warning) 50%, transparent);
+}
+
+.conflict-status-resolved {
+  border-color: color-mix(in srgb, var(--color-success) 50%, transparent);
+}
+
+.conflicts-detail-drawer {
+  overflow-y: auto;
+}
+
+.conflicts-detail-list {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.conflicts-detail-list > div {
+  display: grid;
+  grid-template-columns: minmax(110px, .7fr) minmax(0, 1.3fr);
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rs-border);
+}
+
+.conflicts-detail-list dt {
+  color: var(--rs-muted);
+  font-size: 10px;
+}
+
+.conflicts-detail-list dd {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.conflicts-triage-form {
+  display: grid;
+  gap: 11px;
+  margin-top: 16px;
+  border-top: 1px solid var(--rs-border);
+  padding-top: 14px;
+}
+
+.conflicts-triage-form h3 {
+  margin: 0;
+  font-size: 12px;
+}
+
+.conflicts-triage-form textarea {
+  min-height: 82px;
+  resize: vertical;
+}
+
+@media (max-width: 760px) {
+  .conflicts-run-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .conflicts-results-header {
+    flex-direction: column;
+  }
+
+  .conflicts-detail-list > div {
+    grid-template-columns: minmax(95px, .7fr) minmax(0, 1.3fr);
+  }
+}
+
+.conflicts-page { display: grid; gap: 16px; color: var(--color-text); }
+.conflicts-page > header h1 { margin: 0; color: var(--color-text); font-size: 28px; }
+.conflicts-page > header p { max-width: 70ch; color: var(--color-text-muted); line-height: 1.55; }
+.conflicts-run-panel, .conflicts-results-panel { border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: var(--shadow-card); padding: 18px; }
+.conflicts-table { font-size: 12px; }
+.conflicts-table th { background: var(--color-surface-alt); color: var(--color-text-muted); }
+.conflicts-table th, .conflicts-table td { padding: 11px 9px; }
+.conflicts-heuristic-label { color: var(--color-warning); }
+.conflicts-empty { background: var(--color-surface); }
+@media (max-width: 640px) { .conflicts-page > header h1 { font-size: 24px; } .conflicts-run-panel, .conflicts-results-panel { padding: 14px; } }

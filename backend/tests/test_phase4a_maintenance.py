@@ -1,7 +1,7 @@
 """Milestone 4A maintenance backend tests."""
 
-import uuid
 import os
+import uuid
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -17,9 +17,7 @@ from app.core.database import get_db
 from app.main import app
 from app.models.entities import (
     Asset,
-    AuditLog,
     Department,
-    MaintenanceTask,
     RailwaySection,
     User,
 )

@@ -5,6 +5,9 @@ import {
   useMaintenanceTaskHistory,
 } from '../../hooks/useMaintenance.js'
 import { canWriteMaintenance, VALID_NEXT_STATUSES } from './maintenanceUtils.js'
+import StatusPill from '../../components/ui/StatusPill.jsx'
+import DataBadge from '../../components/ui/DataBadge.jsx'
+import DeptTag from '../../components/ui/DeptTag.jsx'
 
 function formatDate(value) {
   if (!value) return '—'
@@ -70,9 +73,9 @@ export default function TaskDetailDrawer({ taskId, user, references, onClose, on
                   <h3 className="text-lg font-semibold">{task.title}</h3>
                   <p className="mt-1 text-sm text-rs-muted">{task.description || 'No description provided.'}</p>
                 </div>
-                <span className={`maintenance-status status-${task.status.toLowerCase()}`}>{task.status.replaceAll('_', ' ')}</span>
+                <StatusPill status={task.status} label={task.status.replaceAll('_', ' ')} />
               </div>
-              <span className={`maintenance-provenance provenance-${task.data_source_type.toLowerCase()}`}>{task.data_source_type}</span>
+              <DataBadge type={task.data_source_type || 'DERIVED'} />
 
               {actionError && <p role="alert" className="maintenance-form-error mt-4">{actionError}</p>}
 
@@ -85,7 +88,7 @@ export default function TaskDetailDrawer({ taskId, user, references, onClose, on
                   <Value label="Duration">{task.estimated_duration_minutes} min</Value>
                   <Value label="Reported">{formatDate(task.reported_at)}</Value>
                   <Value label="Due">{formatDate(task.due_at)}</Value>
-                  <Value label="Department">{department ? `${department.code} · ${department.name}` : task.department_id}</Value>
+                  <Value label="Department">{department ? <><DeptTag code={department.code} /> {department.name}</> : task.department_id}</Value>
                   <Value label="Section">{section?.section_code ?? task.section_id}</Value>
                 </dl>
               </section>

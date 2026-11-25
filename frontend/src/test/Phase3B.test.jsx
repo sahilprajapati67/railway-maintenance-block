@@ -16,6 +16,7 @@ vi.mock('../lib/apiClient.js', () => ({
 
 vi.mock('../lib/authStore.js', () => ({
   getStoredToken: vi.fn(() => 'test-token'),
+  getStoredUser: vi.fn(() => null),
 }))
 
 import { apiFetch } from '../lib/apiClient.js'

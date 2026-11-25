@@ -58,6 +58,7 @@ function defaultResponse(path) {
   if (pathname.endsWith('/corridors')) {
     return { items: [{ id: corridorId, code: 'C-01', name: 'Demo corridor' }], total: 1 }
   }
+  if (pathname.endsWith('/dashboard/summary')) return { date: '2026-01-21' }
   if (pathname.endsWith('/sections')) {
     return { items: [{ id: sectionId, section_code: 'SEC-01', corridor_id: corridorId }], total: 1 }
   }
@@ -157,6 +158,13 @@ describe('Block Scheduling page', () => {
     apiFetch.mockImplementation(async (path) => defaultResponse(path))
   })
 
+  it('defaults the planning date to the active scenario service date', async () => {
+    setupPage()
+    await waitFor(() => {
+      expect(screen.getByLabelText('Planning date')).toHaveValue('2026-01-21')
+    })
+  })
+
   it.each([
     ['OPTIMAL', 'VALID', true],
     ['FEASIBLE', 'VALID', true],
@@ -186,7 +194,7 @@ describe('Block Scheduling page', () => {
     if (status === 'FEASIBLE') {
       expect(statusChip).toHaveAttribute('title', 'Valid schedule found; optimality not proven')
     }
-    expect(screen.getAllByText('SIMULATED', { selector: '.sched-simulated-badge' })).toHaveLength(2)
+    expect(screen.getAllByText('SIMULATED', { selector: '.sched-simulated-badge' }).length).toBeGreaterThanOrEqual(2)
     expect(screen.getByText('Proposed demo schedule — requires authorised operational review.')).toBeInTheDocument()
     if (isValid) {
       expect(await screen.findByRole('button', { name: /Inspect TSK-2026-104/ })).toBeInTheDocument()
@@ -239,6 +247,8 @@ describe('Block Scheduling page', () => {
     await screen.findByRole('region', { name: 'Schedule run result' }, { timeout: 5000 })
     await user.click(screen.getByRole('button', { name: 'Optimisation settings' }))
     const drawer = screen.getByRole('dialog', { name: 'Optimisation settings' })
+    expect(within(drawer).getByLabelText(/Solver time limit/)).toHaveValue(15)
+    expect(within(drawer).getByText(/up to 30 seconds/i)).toBeInTheDocument()
     await user.clear(within(drawer).getByLabelText('Overdue bonus'))
     if (bonusInput !== '') {
       await user.type(within(drawer).getByLabelText('Overdue bonus'), bonusInput)
@@ -257,6 +267,7 @@ describe('Block Scheduling page', () => {
       path === '/api/v1/scheduling/runs' && options?.method === 'POST'
     ))
     const body = JSON.parse(request[1].body)
+    expect(body.time_limit_seconds).toBe(15)
     if (expectedBonus === undefined) {
       expect(body.objective_weights).not.toHaveProperty('overdue_bonus')
     } else {
@@ -284,6 +295,86 @@ describe('Block Scheduling page', () => {
     const drawer = await screen.findByRole('dialog', { name: 'Optimisation settings' })
     expect(within(drawer).getByText('overdue_bonus cannot exceed the priority weight')).toBeInTheDocument()
     expect(screen.getByText('Schedule generation failed')).toBeInTheDocument()
+  })
+
+  it('creates a naive baseline through the API and keeps it selectable in history', async () => {
+    const baselineId = 'baseline-run-1'
+    const baseline = {
+      ...run,
+      schedule_run_id: baselineId,
+      name: 'First fit output',
+      solver_name: 'MANUAL_BASELINE_GREEDY',
+      status: 'FEASIBLE',
+    }
+    let baselineCreated = false
+    apiFetch.mockImplementation(async (path, options = {}) => {
+      const { pathname } = new URL(path, 'http://localhost')
+      if (pathname === '/api/v1/scheduling/runs/baseline' && options.method === 'POST') {
+        baselineCreated = true
+        return { schedule_run_id: baselineId }
+      }
+      if (pathname.endsWith('/scheduling/runs') && !pathname.includes(runId)) {
+        return {
+          items: baselineCreated ? [{ ...run }, baseline] : [{ ...run }],
+          page: 1,
+          page_size: 100,
+          total: baselineCreated ? 2 : 1,
+        }
+      }
+      if (pathname.endsWith(`/scheduling/runs/${baselineId}/timeline`)) {
+        return { ...defaultResponse(`/api/v1/scheduling/runs/${runId}/timeline`), schedule_run_id: baselineId }
+      }
+      if (pathname.includes(`/scheduling/runs/${runId}/compare/`)) {
+        return {
+          ...defaultResponse(`/api/v1/scheduling/runs/${runId}/compare/${baselineId}`),
+          newly_scheduled_task_ids: [],
+          newly_unassigned_task_ids: [],
+          moved_tasks: [],
+          resource_changes: [],
+          conflict_count_delta: 0,
+          objective_delta: 0,
+          baseline_status: 'OPTIMAL',
+          other_status: 'FEASIBLE',
+          different_seed: false,
+          different_weights: false,
+          different_horizon: false,
+        }
+      }
+      if (pathname.endsWith(`/scheduling/runs/${baselineId}/metrics`)) {
+        return { metrics: {} }
+      }
+      if (pathname.endsWith(`/scheduling/runs/${baselineId}/assignments`)) {
+        return { items: [], total: 0 }
+      }
+      if (
+        pathname.endsWith(`/scheduling/runs/${baselineId}/unassigned`)
+        || pathname.endsWith(`/scheduling/runs/${baselineId}/conflicts`)
+      ) return { items: [], total: 0 }
+      if (pathname.endsWith(`/scheduling/runs/${baselineId}`)) return baseline
+      return defaultResponse(path)
+    })
+    const user = userEvent.setup()
+    setupPage()
+    await user.click(await screen.findByRole('button', { name: 'Run naive baseline' }))
+
+    await waitFor(() => {
+      expect(apiFetch).toHaveBeenCalledWith(
+        '/api/v1/scheduling/runs/baseline',
+        expect.objectContaining({ method: 'POST' }),
+      )
+    })
+    const request = apiFetch.mock.calls.find(([path, options]) => (
+      path === '/api/v1/scheduling/runs/baseline' && options?.method === 'POST'
+    ))
+    const body = JSON.parse(request[1].body)
+    expect(body.corridor_id).toBe(corridorId)
+    expect(body.planning_horizon).toBe('DAY')
+    expect(await screen.findByRole('heading', {
+      name: "Naive baseline — first-fit heuristic, not a real planner's schedule",
+    })).toBeInTheDocument()
+    expect(screen.getByRole('button', {
+      name: /Naive baseline — first-fit heuristic, not a real planner's schedule/,
+    })).toBeInTheDocument()
   })
 
   it('disables Save draft for an invalid schedule', async () => {

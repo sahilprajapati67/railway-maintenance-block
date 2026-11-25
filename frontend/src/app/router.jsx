@@ -1,38 +1,60 @@
-import { createBrowserRouter } from 'react-router-dom'
+import { Suspense } from 'react'
+import { createBrowserRouter, Navigate } from 'react-router-dom'
+import RouteLoadingFallback from '../components/ui/RouteLoadingFallback.jsx'
+import {
+  ApprovalsPage,
+  ConflictsPage,
+  DashboardPage,
+  DataSimulationPage,
+  DemoPage,
+  LandingPage,
+  LiveOperationsPage,
+  LoginPage,
+  MaintenancePage,
+  PrioritisationPage,
+  ProtectedRoute,
+  ReportsPage,
+  SchedulingPage,
+  SettingsPage,
+  Shell,
+} from './lazyPages.js'
 
-import Shell from '../components/layout/Shell.jsx'
-import DashboardPage from '../features/dashboard/DashboardPage.jsx'
-import LiveOperationsPage from '../features/map/LiveOperationsPage.jsx'
-import MaintenancePage from '../features/maintenance/MaintenancePage.jsx'
-import PrioritisationPage from '../features/prioritisation/PrioritisationPage.jsx'
-import SchedulingPage from '../features/scheduling/SchedulingPage.jsx'
-import ConflictsPage from '../features/conflicts/ConflictsPage.jsx'
-import ApprovalsPage from '../features/approvals/ApprovalsPage.jsx'
-import ReportsPage from '../features/reports/ReportsPage.jsx'
-import DataSimulationPage from '../features/data-simulation/DataSimulationPage.jsx'
-import SettingsPage from '../features/settings/SettingsPage.jsx'
-import LoginPage from '../features/auth/LoginPage.jsx'
-import ProtectedRoute from '../features/auth/ProtectedRoute.jsx'
+function load(element) {
+  return <Suspense fallback={<RouteLoadingFallback />}>{element}</Suspense>
+}
 
 export const router = createBrowserRouter([
   {
-    path: '/login',
-    element: <LoginPage />,
+    path: '/',
+    element: load(<LandingPage />),
   },
   {
-    path: '/',
-    element: <ProtectedRoute><Shell /></ProtectedRoute>,
+    path: '/login',
+    element: load(<LoginPage />),
+  },
+  {
+    path: '/demo',
+    element: load(<DemoPage />),
+  },
+  {
+    element: load(<ProtectedRoute>{load(<Shell />)}</ProtectedRoute>),
     children: [
-      { index: true,                element: <DashboardPage /> },
-      { path: 'operations',         element: <LiveOperationsPage /> },
-      { path: 'maintenance',        element: <MaintenancePage /> },
-      { path: 'prioritisation',     element: <PrioritisationPage /> },
-      { path: 'scheduling',         element: <SchedulingPage /> },
-      { path: 'conflicts',          element: <ConflictsPage /> },
-      { path: 'approvals',          element: <ApprovalsPage /> },
-      { path: 'reports',            element: <ReportsPage /> },
-      { path: 'data-simulation',    element: <DataSimulationPage /> },
-      { path: 'settings',           element: <SettingsPage /> },
+      { path: 'dashboard',          element: load(<DashboardPage />) },
+      { path: 'operations',         element: load(<LiveOperationsPage />) },
+      { path: 'maintenance',        element: load(<MaintenancePage />) },
+      { path: 'prioritisation',     element: load(<PrioritisationPage />) },
+      { path: 'scheduling',         element: load(<SchedulingPage />) },
+      { path: 'conflicts',          element: load(<ConflictsPage />) },
+      { path: 'approvals',          element: load(<ApprovalsPage />) },
+      { path: 'reports',            element: load(<ReportsPage />) },
+      { path: 'data-simulation',    element: load(<DataSimulationPage />) },
+      { path: 'settings',           element: load(<SettingsPage />) },
+      { path: '*',                  element: <Navigate to="/dashboard" replace /> },
     ],
   },
-])
+], {
+  future: {
+    v7_startTransition: true,
+    v7_relativeSplatPath: true,
+  },
+})

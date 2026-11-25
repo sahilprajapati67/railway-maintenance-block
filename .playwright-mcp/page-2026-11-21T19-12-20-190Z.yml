@@ -9,5 +9,5 @@
       - textbox "Email" [ref=f2e10]: planner@railsync.demo
     - generic [ref=f2e11]:
       - text: Password
-      - textbox "Password" [ref=f2e12]: railsync_demo_2026
+      - textbox "Password" [ref=f2e12]: "***"
     - button "Signing in..." [disabled] [ref=f2e14]

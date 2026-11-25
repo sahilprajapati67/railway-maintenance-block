@@ -8,7 +8,11 @@ Both are unauthenticated.
 """
 
 import logging
+from pathlib import Path
 
+from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import create_engine, text
@@ -17,9 +21,11 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["health"])
+APP_VERSION = "0.1.0"
 
 
 # ── Response schemas ──────────────────────────────────────────────────────────
+
 
 class HealthResponse(BaseModel):
     status: str
@@ -30,9 +36,21 @@ class HealthResponse(BaseModel):
 class ReadyResponse(BaseModel):
     status: str
     database: str
+    current_migration_heads: list[str]
+    expected_migration_heads: list[str]
+
+
+def migration_heads(connection) -> tuple[list[str], list[str]]:
+    backend_dir = Path(__file__).resolve().parents[4]
+    config = Config()
+    config.set_main_option("script_location", str(backend_dir / "migrations"))
+    expected = ScriptDirectory.from_config(config).get_heads()
+    current = MigrationContext.configure(connection).get_current_heads()
+    return sorted(current), sorted(expected)
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
+
 
 @router.get(
     "/health",
@@ -43,7 +61,7 @@ class ReadyResponse(BaseModel):
 def health() -> HealthResponse:
     return HealthResponse(
         status="ok",
-        version="0.1.0",
+        version=APP_VERSION,
         environment=settings.app_env,
     )
 
@@ -58,17 +76,13 @@ def health() -> HealthResponse:
     ),
 )
 def ready() -> ReadyResponse:
-    """
-    Attempt a simple SELECT 1 to verify database connectivity.
-    Uses a short-lived engine — the full connection pool is established
-    in Milestone 1 when SQLAlchemy models are added.
-    """
+    """Verify database connectivity and that all repository migrations exist."""
     try:
         engine = create_engine(settings.database_url, pool_pre_ping=True)
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
+            current_heads, expected_heads = migration_heads(conn)
         engine.dispose()
-        return ReadyResponse(status="ok", database="connected")
     except Exception as exc:
         logger.warning("Readiness check failed: %s", exc)
         raise HTTPException(
@@ -81,3 +95,25 @@ def ready() -> ReadyResponse:
                 }
             },
         ) from exc
+    if current_heads != expected_heads:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "error": {
+                    "code": "DATABASE_MIGRATIONS_PENDING",
+                    "message": "Database migrations are pending.",
+                    "details": [
+                        {
+                            "current_migration_heads": current_heads,
+                            "expected_migration_heads": expected_heads,
+                        }
+                    ],
+                }
+            },
+        )
+    return ReadyResponse(
+        status="ok",
+        database="connected",
+        current_migration_heads=current_heads,
+        expected_migration_heads=expected_heads,
+    )

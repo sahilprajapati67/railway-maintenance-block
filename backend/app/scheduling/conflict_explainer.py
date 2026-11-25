@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from itertools import product
 from math import ceil, floor
+from time import monotonic
 
 from app.scheduling.schedule_validator import ScheduleValidator
 from app.scheduling.types import (
@@ -62,6 +63,7 @@ _REASON_DETAILS = {
         "Missing route/traffic data",
     ),
 }
+_ADDABILITY_CHECK_SECONDS = 0.05
 
 
 class ConflictExplainer:
@@ -95,6 +97,7 @@ class ConflictExplainer:
         conflicts = [self._conflict_from_violation(item) for item in violations]
         tasks_by_id = {task.task_id: task for task in problem.tasks}
         unassigned_reasons = []
+        addability_check_ms = 0.0
         for task_id in unassigned_ids:
             task = tasks_by_id.get(task_id)
             if task is None:
@@ -102,11 +105,11 @@ class ConflictExplainer:
                 candidates = []
             else:
                 candidates = self._candidate_causes(task, problem, assignments)
-                addable = (
-                    self._can_add_alone(task, problem, assignments)
-                    if validation_is_valid and solver_status in {"OPTIMAL", "FEASIBLE"}
-                    else None
-                )
+                addable = None
+                if validation_is_valid and solver_status in {"OPTIMAL", "FEASIBLE"}:
+                    check_started = monotonic()
+                    addable = self._can_add_alone(task, problem, assignments)
+                    addability_check_ms += (monotonic() - check_started) * 1000
                 if addable is None:
                     reason_code = "UNKNOWN"
                     candidates = candidates or ["UNKNOWN"]
@@ -120,7 +123,9 @@ class ConflictExplainer:
                     reason_code = "SOLVER_LIMIT_REACHED"
                     candidates = ["SOLVER_LIMIT_REACHED"]
                 else:
+                    check_started = monotonic()
                     individually_addable = self._can_add_alone(task, problem, ())
+                    addability_check_ms += (monotonic() - check_started) * 1000
                     if individually_addable is None:
                         reason_code = "UNKNOWN"
                         candidates = candidates or ["UNKNOWN"]
@@ -166,6 +171,9 @@ class ConflictExplainer:
             "conflicts": conflicts,
             "unassigned_reasons": unassigned_reasons,
             "data_status": "SIMULATED",
+            "timings_ms": {
+                "addability_checks_ms": round(addability_check_ms),
+            },
         }
 
     @staticmethod
@@ -353,6 +361,11 @@ class ConflictExplainer:
         problem: SchedulingProblem,
         assignments: tuple[Assignment, ...] | list[dict],
     ) -> bool | None:
+        deadline = monotonic() + _ADDABILITY_CHECK_SECONDS
+
+        def time_budget_exhausted() -> bool:
+            return monotonic() >= deadline
+
         normalized = []
         for item in assignments:
             if isinstance(item, Assignment):
@@ -403,16 +416,7 @@ class ConflictExplainer:
                 return False
             resources_by_requirement.append(choices)
 
-        bundles = (
-            [
-                tuple(selected)
-                for selected in product(*resources_by_requirement)
-                if len(set(selected)) == len(selected)
-            ]
-            if requirements
-            else [()]
-        )
-        if not bundles:
+        if requirements and any(not choices for choices in resources_by_requirement):
             return False
 
         minute = timedelta(minutes=1)
@@ -427,8 +431,13 @@ class ConflictExplainer:
                 offsets.update((rounded - 1, rounded, rounded + 1))
 
         for window in problem.candidate_windows:
+            if time_budget_exhausted():
+                return None
             if window.section_id != task.section_id:
                 continue
+            resource_bundles = (
+                product(*resources_by_requirement) if requirements else ((),)
+            )
             start_at = max(
                 window.starts_at,
                 task.earliest_start_at or problem.planning_start_at,
@@ -447,11 +456,19 @@ class ConflictExplainer:
             if base_lower > base_upper:
                 continue
 
-            for resource_ids in bundles:
+            for resource_ids in resource_bundles:
+                if time_budget_exhausted():
+                    return None
+                if len(set(resource_ids)) != len(resource_ids):
+                    continue
                 available_ranges = [(base_lower, base_upper)]
                 for resource_id in resource_ids:
+                    if time_budget_exhausted():
+                        return None
                     resource_ranges = []
                     for availability in problem.resource_availability:
+                        if time_budget_exhausted():
+                            return None
                         if (
                             availability.resource_id != resource_id
                             or availability.status != "AVAILABLE"
@@ -480,6 +497,8 @@ class ConflictExplainer:
                 for lower, upper in available_ranges:
                     candidate_offsets.update((lower, upper))
                 for occupancy in problem.occupancies:
+                    if time_budget_exhausted():
+                        return None
                     if occupancy.section_id == task.section_id:
                         buffer = timedelta(minutes=problem.safety_buffer_minutes)
                         add_boundary(
@@ -491,10 +510,14 @@ class ConflictExplainer:
                             occupancy.ends_at + buffer,
                         )
                 for assignment in normalized:
+                    if time_budget_exhausted():
+                        return None
                     add_boundary(candidate_offsets, assignment.starts_at - duration)
                     add_boundary(candidate_offsets, assignment.ends_at)
 
                 for offset in sorted(candidate_offsets):
+                    if time_budget_exhausted():
+                        return None
                     if not any(
                         lower <= offset <= upper for lower, upper in available_ranges
                     ):

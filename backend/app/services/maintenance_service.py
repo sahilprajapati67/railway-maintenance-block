@@ -17,10 +17,8 @@ from app.models.entities import (
     Department,
     MaintenanceTask,
     RailwaySection,
-    Resource,
     User,
 )
-
 
 KNOWN_SKILLS = {
     "TRACK_INSPECTION",

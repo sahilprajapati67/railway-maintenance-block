@@ -584,6 +584,37 @@ def test_conflict_explainer_reports_joint_causes_without_overclaiming():
     assert "no single cause" in unassigned["explanation"].lower()
 
 
+def test_time_limited_feasible_addable_task_reports_solver_limit_reached():
+    first_task = make_task("T1", section_id="SEC-A", duration=60, score=100)
+    delayed_task = make_task("T2", section_id="SEC-B", duration=60, score=0)
+    problem = make_problem(
+        (first_task, delayed_task),
+        windows=(
+            make_window("SEC-A", at(8), at(10), "WA"),
+            make_window("SEC-B", at(8), at(10), "WB"),
+        ),
+    )
+    limited_result = OrtoolsScheduler().solve(
+        problem,
+        time_limit_seconds=0.1,
+        stop_after_first_solution=True,
+    )
+    assert limited_result.solver_status == "FEASIBLE"
+    assert limited_result.unassigned_task_ids == ("T2",)
+    assert ConflictExplainer._can_add_alone(
+        delayed_task, problem, limited_result.assignments
+    ) is True
+    explanation = ConflictExplainer().explain(
+        limited_result.validation,
+        limited_result,
+        problem,
+    )
+
+    assert explanation["unassigned_reasons"][0]["reason_code"] == (
+        "SOLVER_LIMIT_REACHED"
+    )
+
+
 @pytest.fixture(scope="module")
 def seeded_scheduling_session():
     backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))

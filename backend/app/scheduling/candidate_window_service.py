@@ -5,7 +5,12 @@ from __future__ import annotations
 from datetime import datetime, time, timedelta
 from typing import Iterable
 
-from app.scheduling.types import CandidateWindow, OccupancyInterval
+from app.scheduling.types import (
+    DEFAULT_MIN_WINDOW_MINUTES,
+    DEFAULT_SAFETY_BUFFER_MINUTES,
+    CandidateWindow,
+    OccupancyInterval,
+)
 
 MaintenanceHours = tuple[time, time]
 
@@ -80,8 +85,8 @@ def generate_candidate_windows(
     planning_start: datetime,
     planning_end: datetime,
     occupancies: Iterable[OccupancyInterval],
-    safety_buffer_minutes: int = 5,
-    min_window_minutes: int = 30,
+    safety_buffer_minutes: int = DEFAULT_SAFETY_BUFFER_MINUTES,
+    min_window_minutes: int = DEFAULT_MIN_WINDOW_MINUTES,
     maintenance_hours: MaintenanceHours | None = None,
     disruption_proximity_minutes: int = 15,
 ) -> list[CandidateWindow]:
@@ -167,8 +172,8 @@ class CandidateWindowService:
         planning_start: datetime,
         planning_end: datetime,
         occupancies: Iterable[OccupancyInterval],
-        safety_buffer_minutes: int = 5,
-        min_window_minutes: int = 30,
+        safety_buffer_minutes: int = DEFAULT_SAFETY_BUFFER_MINUTES,
+        min_window_minutes: int = DEFAULT_MIN_WINDOW_MINUTES,
         maintenance_hours: MaintenanceHours | None = None,
     ) -> list[CandidateWindow]:
         return generate_candidate_windows(

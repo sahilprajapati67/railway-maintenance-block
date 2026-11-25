@@ -6,6 +6,10 @@ import {
   useMaintenanceTasks,
 } from '../../hooks/useMaintenance.js'
 import EmptyState from '../../components/ui/EmptyState.jsx'
+import StatusPill from '../../components/ui/StatusPill.jsx'
+import DataBadge from '../../components/ui/DataBadge.jsx'
+import DeptTag from '../../components/ui/DeptTag.jsx'
+import './maintenance.css'
 import TaskDetailDrawer from './TaskDetailDrawer.jsx'
 import TaskFormModal from './TaskFormModal.jsx'
 import { canWriteMaintenance, SEVERITIES } from './maintenanceUtils.js'
@@ -44,11 +48,6 @@ function TableSkeleton() {
   )
 }
 
-function ProvenanceBadge({ value }) {
-  const source = value || 'UNKNOWN'
-  return <span className={`maintenance-provenance provenance-${source.toLowerCase()}`}>{source}</span>
-}
-
 function TaskTable({ tasks, references, onSelect }) {
   const assets = references?.assets ?? []
   const sections = references?.sections ?? []
@@ -85,13 +84,13 @@ function TaskTable({ tasks, references, onSelect }) {
                 <td><span className="maintenance-task-code">{task.task_code}</span><small>{task.title}</small></td>
                 <td>{asset?.asset_code ?? task.asset_id.slice(0, 8)}</td>
                 <td>{section?.section_code ?? task.section_id.slice(0, 8)}</td>
-                <td>{department?.code ?? task.department_id.slice(0, 8)}</td>
+                <td>{department?.code ? <DeptTag code={department.code} /> : task.department_id.slice(0, 8)}</td>
                 <td>{task.defect_category.replaceAll('_', ' ')}</td>
-                <td><span className={`maintenance-severity severity-${task.severity.toLowerCase()}`}>{task.severity}</span><small>{task.urgency}</small></td>
+                <td><StatusPill status={task.severity} label={task.severity} /><small>{task.urgency}</small></td>
                 <td>{task.estimated_duration_minutes} min</td>
                 <td>{formatDue(task.due_at)}</td>
-                <td><span className={`maintenance-status status-${task.status.toLowerCase()}`}>{task.status.replaceAll('_', ' ')}</span></td>
-                <td><ProvenanceBadge value={task.data_source_type} /></td>
+                <td><StatusPill status={task.status} label={task.status.replaceAll('_', ' ')} /></td>
+                <td><DataBadge type={task.data_source_type || 'DERIVED'} /></td>
               </tr>
             )
           })}

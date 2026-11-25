@@ -16,7 +16,7 @@ Idempotent: skips already inserted records or updates them.
 
 import json
 import os
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 from passlib.context import CryptContext
 from sqlalchemy import select
@@ -43,6 +43,7 @@ from app.models.entities import (
 )
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+DEMO_PASSWORD = "railsync_demo_2026"  # Demo only; never use in production.
 
 
 def get_password_hash(password: str) -> str:
@@ -80,8 +81,8 @@ def seed_database(db: Session) -> dict:
         dept_map[code] = dept
 
     # 2. Demo Users (one per role)
-    # Credentials documented in README: password is 'railsync_demo_2026'
-    demo_pw = get_password_hash("railsync_demo_2026")
+    # Demo only; never use seeded credentials in production.
+    demo_pw = get_password_hash(DEMO_PASSWORD)
     user_specs = [
         ("admin@railsync.demo", "System Administrator", "ADMIN", dept_map["ENG"].id),
         (
@@ -318,8 +319,8 @@ def seed_database(db: Session) -> dict:
     # 5. Trains & TrainRuns (10 trains)
     train_types = ["EXPRESS", "PASSENGER", "GOODS", "SUBURBAN"]
     trains = []
-    today = date.today()
     now = datetime.now(timezone.utc).replace(hour=8, minute=0, second=0, microsecond=0)
+    today = now.date()
     for i in range(1, 11):
         num = f"DEMO-{12000 + i}"
         t = db.execute(

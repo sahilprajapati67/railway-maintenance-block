@@ -15,6 +15,7 @@ All endpoints paginated with max page_size=100 and protected by auth.
 """
 
 import uuid
+from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -24,10 +25,8 @@ from sqlalchemy.orm import Session
 from app.core.auth import get_current_user
 from app.core.database import get_db
 from app.models.entities import (
-    Asset,
     Corridor,
     Department,
-    MaintenanceTask,
     RailwaySection,
     Resource,
     Station,
@@ -37,11 +36,10 @@ from app.models.entities import (
 from app.repositories.entities import RouteRepository
 from app.repositories.reference import CorridorRepository
 from app.schemas.schemas import (
-    AssetResponse,
+    CorridorLiveStatusResponse,
     CorridorMapResponse,
     CorridorResponse,
     DepartmentResponse,
-    MaintenanceTaskResponse,
     PaginatedResponse,
     RailwaySectionResponse,
     ResourceResponse,
@@ -49,6 +47,8 @@ from app.schemas.schemas import (
     StationResponse,
     TrainResponse,
 )
+from app.services.corridor_status_service import derive_corridor_status
+
 router = APIRouter(tags=["reference_and_maintenance"])
 
 
@@ -138,6 +138,23 @@ def get_corridor_map(
         stations=[StationResponse.model_validate(s) for s in stations],
         sections=[{"section_code": sec.section_code, "distance_km": float(sec.distance_km), "status": sec.status} for sec in sections],
     )
+
+
+@router.get("/corridors/{corridor_id}/status", response_model=CorridorLiveStatusResponse)
+def get_corridor_live_status(
+    corridor_id: uuid.UUID,
+    at: datetime = Query(..., description="Simulation timestamp (ISO-8601)"),
+    run_id: uuid.UUID | None = Query(None, description="Optional schedule run id to overlay planned blocks"),
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    try:
+        return derive_corridor_status(db, corridor_id=corridor_id, at=at, run_id=run_id)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error": {"code": "NOT_FOUND", "message": str(exc), "details": []}},
+        ) from exc
 
 
 # ── Stations ──────────────────────────────────────────────────────────────────

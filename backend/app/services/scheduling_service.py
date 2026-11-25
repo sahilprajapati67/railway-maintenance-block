@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.core.config import settings
 from app.ml.features import extract_features
 from app.ml.rules import score_task
+from app.models.base import utc_now
 from app.models.entities import (
     Asset,
     AuditLog,
@@ -94,6 +95,15 @@ def _parse_datetime(value: str | datetime | None) -> datetime | None:
     if value is None or isinstance(value, datetime):
         return value
     return datetime.fromisoformat(value)
+
+
+def _publish_alerts(alerts: list[dict[str, Any]]) -> None:
+    if not alerts:
+        return
+    from app.websocket.operations import manager
+
+    for alert in alerts:
+        manager.publish_alert(alert)
 
 
 def problem_from_snapshot(snapshot: dict[str, Any]) -> SchedulingProblem:
@@ -228,6 +238,7 @@ class SchedulingService:
     ) -> dict:
         total_started = monotonic()
         timings_ms: dict[str, int] = {}
+        created_alerts: list[dict[str, Any]] = []
         if self.db.in_transaction():
             self.db.rollback()
         with self.db.begin():
@@ -406,8 +417,23 @@ class SchedulingService:
                     "id": str(scenario.id),
                     "name": scenario.name,
                     "seed": scenario.seed,
+                    "simulation_start_at": scenario.simulation_start_at.isoformat(),
                     "scenario_config": scenario.scenario_config or {},
                     "data_source_type": "SIMULATED",
+                },
+                "task_alert_context": {
+                    task_id: {
+                        "task_code": task_rows[task_id].task_code,
+                        "severity": task_rows[task_id].severity,
+                        "urgency": task_rows[task_id].urgency,
+                        "status": task_rows[task_id].status,
+                        "due_at": (
+                            task_rows[task_id].due_at.isoformat()
+                            if task_rows[task_id].due_at
+                            else None
+                        ),
+                    }
+                    for task_id in task_rows
                 },
                 "solver_status_raw": raw_status,
                 "solver_result": result.as_dict(),
@@ -444,7 +470,11 @@ class SchedulingService:
                 validation_status=validation_status,
             )
             run_id = run.id
+            from app.services.alert_service import AlertService
+
+            created_alerts = AlertService(self.db).evaluate_run(run_id)
         self._record_total_time(run_id, total_started, timings_ms, response)
+        _publish_alerts(created_alerts)
         return response
 
     def _persist_run_records(
@@ -549,13 +579,24 @@ class SchedulingService:
                 )
             )
 
+        explanation_started = monotonic()
         explained = ConflictExplainer().explain(
             result.validation,
             result,
             problem,
         )
+        configuration.setdefault("timings_ms", {})[
+            "addability_checks_ms"
+        ] = explained["timings_ms"]["addability_checks_ms"]
         conflict_items = self._conflict_items(explained, problem)
+        conflict_persistence_started = monotonic()
         self._persist_conflicts(run.id, conflict_items)
+        configuration.setdefault("timings_ms", {})["conflict_explanation_ms"] = round(
+            (conflict_persistence_started - explanation_started) * 1000
+        )
+        configuration.setdefault("timings_ms", {})["conflict_persistence_ms"] = round(
+            (monotonic() - conflict_persistence_started) * 1000
+        )
         self.db.add(
             AuditLog(
                 actor_user_id=actor_id,
@@ -789,6 +830,7 @@ class SchedulingService:
         random_seed: int,
         stability_reference: tuple[Assignment, ...] = (),
         change_penalty: int = 0,
+        solution_hints: tuple[Assignment, ...] | None = None,
     ) -> SchedulerResult:
         chunks = self._day_chunks(problem.planning_start_at, problem.planning_end_at)
         started = monotonic()
@@ -882,6 +924,9 @@ class SchedulingService:
                 stop_after_first_solution=True,
                 stability_reference=daily_reference,
                 change_penalty=change_penalty,
+                solution_hints=(
+                    daily_reference if solution_hints is not None else None
+                ),
             )
             solve_time_ms += daily_result.solve_time_ms
             model_build_time_ms += daily_result.model_build_time_ms
@@ -990,6 +1035,20 @@ class SchedulingService:
             )
         return items
 
+    @staticmethod
+    def _conflict_stable_key(item: dict[str, Any] | SchedulingConflict) -> tuple:
+        def value(name: str):
+            return item.get(name) if isinstance(item, dict) else getattr(item, name)
+
+        return (
+            value("conflict_type") or "",
+            value("reason_code") or "",
+            value("category") or "",
+            tuple(sorted(str(item_id) for item_id in (value("task_ids") or []))),
+            tuple(sorted(str(run_id) for run_id in (value("train_run_ids") or []))),
+            str(value("section_id") or ""),
+        )
+
     def _persist_conflicts(
         self,
         run_id: uuid.UUID,
@@ -1016,6 +1075,9 @@ class SchedulingService:
                     description=item.get("description", ""),
                     suggested_resolution=item.get("suggested_resolution"),
                     status=item.get("status", "OPEN"),
+                    status_comment=item.get("status_comment"),
+                    status_updated_by=item.get("status_updated_by"),
+                    status_updated_at=item.get("status_updated_at"),
                 )
             )
 
@@ -1170,14 +1232,15 @@ class SchedulingService:
                 occupancy
                 for occupancy in timeline["occupancies"]
                 if _parse_datetime(occupancy["buffered_starts_at"]) < requested_end
-                and requested_start
-                < _parse_datetime(occupancy["buffered_ends_at"])
+                and requested_start < _parse_datetime(occupancy["buffered_ends_at"])
             ],
         }
         response["from_at"] = requested_start.isoformat()
         response["to_at"] = requested_end.isoformat()
         if timeline["planning_horizon"] == "MONTH":
-            payload_size = len(json.dumps(response, separators=(",", ":")).encode("utf-8"))
+            payload_size = len(
+                json.dumps(response, separators=(",", ":")).encode("utf-8")
+            )
             if payload_size > 2 * 1024 * 1024:
                 raise SchedulingServiceError(
                     413,
@@ -1197,15 +1260,23 @@ class SchedulingService:
         provenance: dict[str, Any],
     ) -> dict[str, Any]:
         if stored_sections is None:
-            section_rows = self.db.execute(
-                select(RailwaySection)
-                .options(
-                    joinedload(RailwaySection.from_station),
-                    joinedload(RailwaySection.to_station),
+            section_rows = (
+                self.db.execute(
+                    select(RailwaySection)
+                    .options(
+                        joinedload(RailwaySection.from_station),
+                        joinedload(RailwaySection.to_station),
+                    )
+                    .where(
+                        RailwaySection.id.in_(
+                            [uuid.UUID(item) for item in problem.section_ids]
+                        )
+                    )
+                    .order_by(RailwaySection.section_code)
                 )
-                .where(RailwaySection.id.in_([uuid.UUID(item) for item in problem.section_ids]))
-                .order_by(RailwaySection.section_code)
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             stored_sections = [
                 {
                     "id": str(section.id),
@@ -1324,6 +1395,98 @@ class SchedulingService:
             "data_status": "MIXED",
         }
 
+    @staticmethod
+    def _conflict_status_payload(conflict: SchedulingConflict) -> dict[str, Any]:
+        return {
+            "id": conflict.id,
+            "schedule_run_id": conflict.schedule_run_id,
+            "conflict_type": conflict.conflict_type,
+            "reason_code": conflict.reason_code,
+            "category": conflict.category,
+            "severity": conflict.severity,
+            "task_ids": conflict.task_ids or [],
+            "train_run_ids": conflict.train_run_ids or [],
+            "section_id": conflict.section_id,
+            "starts_at": conflict.starts_at,
+            "ends_at": conflict.ends_at,
+            "description": conflict.description,
+            "suggested_resolution": conflict.suggested_resolution,
+            "status": conflict.status,
+            "status_comment": conflict.status_comment,
+            "status_updated_by": conflict.status_updated_by,
+            "status_updated_at": conflict.status_updated_at,
+            "triage_only": True,
+        }
+
+    def update_conflict_status(
+        self,
+        conflict_id: uuid.UUID,
+        status: str,
+        comment: str | None,
+        actor_id: uuid.UUID,
+    ) -> dict[str, Any]:
+        if self.db.in_transaction():
+            self.db.rollback()
+        with self.db.begin():
+            conflict = self.db.scalar(
+                select(SchedulingConflict)
+                .where(SchedulingConflict.id == conflict_id)
+                .with_for_update()
+            )
+            if conflict is None:
+                raise SchedulingServiceError(
+                    404, "NOT_FOUND", "Scheduling conflict not found"
+                )
+            run = self.db.scalar(
+                select(ScheduleRun)
+                .where(ScheduleRun.id == conflict.schedule_run_id)
+                .with_for_update()
+            )
+            if run is None:
+                raise SchedulingServiceError(404, "NOT_FOUND", "Schedule run not found")
+            if conflict.status == status:
+                return self._conflict_status_payload(conflict)
+            if run.review_status == "APPROVED":
+                raise SchedulingServiceError(
+                    409,
+                    "APPROVED_RUN_CONFLICT_STATUS",
+                    "Conflict status cannot be changed for an APPROVED run",
+                )
+            if (
+                status == "DISMISSED"
+                and conflict.severity == "CRITICAL"
+                and conflict.conflict_type != "UNASSIGNED_TASK"
+            ):
+                raise SchedulingServiceError(
+                    409,
+                    "HARD_CONFLICT_CANNOT_BE_DISMISSED",
+                    "Hard validator violations cannot be dismissed",
+                )
+
+            before_data = {
+                "status": conflict.status,
+                "comment": conflict.status_comment,
+            }
+            conflict.status = status
+            conflict.status_comment = comment
+            conflict.status_updated_by = actor_id
+            conflict.status_updated_at = utc_now()
+            self.db.add(
+                AuditLog(
+                    actor_user_id=actor_id,
+                    action="SCHEDULING_CONFLICT_STATUS_CHANGED",
+                    entity_type="SchedulingConflict",
+                    entity_id=conflict.id,
+                    before_data=before_data,
+                    after_data={
+                        "status": conflict.status,
+                        "comment": conflict.status_comment,
+                    },
+                )
+            )
+            self.db.flush()
+            return self._conflict_status_payload(conflict)
+
     def list_conflicts(
         self,
         run_id: uuid.UUID,
@@ -1331,6 +1494,9 @@ class SchedulingService:
         page_size: int,
         *,
         unassigned_only: bool = False,
+        category: str | None = None,
+        severity: str | None = None,
+        status: str | None = None,
     ) -> dict[str, Any]:
         run = self._require_run(run_id)
         statement = select(SchedulingConflict).where(
@@ -1348,6 +1514,14 @@ class SchedulingService:
             count_statement = count_statement.where(
                 SchedulingConflict.conflict_type == "UNASSIGNED_TASK"
             )
+        for field, value in (
+            (SchedulingConflict.category, category),
+            (SchedulingConflict.severity, severity),
+            (SchedulingConflict.status, status),
+        ):
+            if value is not None:
+                statement = statement.where(field == value)
+                count_statement = count_statement.where(field == value)
         total = self.db.scalar(count_statement) or 0
         rows = (
             self.db.execute(
@@ -1377,6 +1551,10 @@ class SchedulingService:
                     "description": row.description,
                     "suggested_resolution": row.suggested_resolution,
                     "status": row.status,
+                    "status_comment": row.status_comment,
+                    "status_updated_by": row.status_updated_by,
+                    "status_updated_at": row.status_updated_at,
+                    "triage_only": True,
                 }
                 for row in rows
             ],
@@ -1394,6 +1572,7 @@ class SchedulingService:
     ) -> dict[str, Any]:
         total_started = monotonic()
         timings_ms: dict[str, int] = {}
+        created_alerts: list[dict[str, Any]] = []
         if self.db.in_transaction():
             self.db.rollback()
         with self.db.begin():
@@ -1607,6 +1786,7 @@ class SchedulingService:
                     seed,
                     baseline_assignments,
                     change_penalty,
+                    solution_hints=baseline_assignments,
                 )
                 if solver_mode == "TIME_DECOMPOSED"
                 else self.scheduler.solve(
@@ -1615,6 +1795,7 @@ class SchedulingService:
                     max_time_limit_seconds=settings.scheduler_max_time_limit_seconds,
                     random_seed=seed,
                     stability_reference=baseline_assignments,
+                    solution_hints=baseline_assignments,
                     change_penalty=change_penalty,
                 )
             )
@@ -1675,7 +1856,11 @@ class SchedulingService:
             response["parent_run_id"] = baseline.id
             response["stability_notice"] = configuration["stability_notice"]
             run_id = response_run.id
+            from app.services.alert_service import AlertService
+
+            created_alerts = AlertService(self.db).evaluate_run(run_id)
         self._record_total_time(run_id, total_started, timings_ms, response)
+        _publish_alerts(created_alerts)
         return response
 
     @staticmethod
@@ -2050,6 +2235,28 @@ class SchedulingService:
             )
             explained = ConflictExplainer().explain(validation, result, problem)
             items = self._conflict_items(explained, problem)
+            existing_conflicts = (
+                self.db.execute(
+                    select(SchedulingConflict)
+                    .where(SchedulingConflict.schedule_run_id == run_id)
+                    .order_by(SchedulingConflict.created_at, SchedulingConflict.id)
+                )
+                .scalars()
+                .all()
+            )
+            preserved_by_key: dict[tuple, list[SchedulingConflict]] = defaultdict(list)
+            for existing in existing_conflicts:
+                preserved_by_key[self._conflict_stable_key(existing)].append(existing)
+            for item in items:
+                matches = preserved_by_key.get(self._conflict_stable_key(item))
+                if matches:
+                    prior = matches.pop(0)
+                    item.update(
+                        status=prior.status,
+                        status_comment=prior.status_comment,
+                        status_updated_by=prior.status_updated_by,
+                        status_updated_at=prior.status_updated_at,
+                    )
             self.db.execute(
                 SchedulingConflict.__table__.delete().where(
                     SchedulingConflict.schedule_run_id == run_id

@@ -3,7 +3,6 @@
 from datetime import datetime
 from typing import Any
 
-
 SEVERITY_NORMALIZATION = {"LOW": 0.0, "MEDIUM": 1 / 3, "HIGH": 2 / 3, "CRITICAL": 1.0}
 CRITICALITY_NORMALIZATION = {"LOW": 0.0, "MEDIUM": 1 / 3, "HIGH": 2 / 3, "CRITICAL": 1.0}
 URGENCY_NORMALIZATION = {"ROUTINE": 0.0, "SOON": 1 / 3, "URGENT": 2 / 3, "IMMEDIATE": 1.0}

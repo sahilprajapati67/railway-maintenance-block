@@ -52,13 +52,14 @@ python -m venv .venv
 # source .venv/bin/activate
 
 pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
-- API Docs: [http://localhost:8000/api/v1/docs](http://localhost:8000/api/v1/docs)
-- Liveness Probe: [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health)
-- Readiness Probe (checks DB): [http://localhost:8000/api/v1/ready](http://localhost:8000/api/v1/ready)
+- API Docs: [http://127.0.0.1:8000/api/v1/docs](http://127.0.0.1:8000/api/v1/docs)
+- Liveness Probe: [http://127.0.0.1:8000/api/v1/health](http://127.0.0.1:8000/api/v1/health)
+- Readiness Probe (checks DB): [http://127.0.0.1:8000/api/v1/ready](http://127.0.0.1:8000/api/v1/ready)
 
 ### Demo User Accounts (Demo / Academic Simulation Only)
+**Demo only:** these seeded credentials are for local academic simulation use, not production.
 All demo accounts use password: `railsync_demo_2026`
 - **Planner**: `planner@railsync.demo` (Role: `PLANNER`)
 - **Reviewer**: `reviewer@railsync.demo` (Role: `REVIEWER`)
@@ -71,7 +72,9 @@ cd frontend
 npm install
 npm run dev
 ```
-- Frontend UI: [http://localhost:5173](http://localhost:5173)
+- Frontend UI: [http://127.0.0.1:5300](http://127.0.0.1:5300)
+
+> **Troubleshooting Note:** If the dev server fails with EACCES, Windows has reserved the port; run `netsh interface ipv4 show excludedportrange protocol=tcp` and pick a port outside the listed ranges (5151-5250 is commonly reserved).
 
 ---
 

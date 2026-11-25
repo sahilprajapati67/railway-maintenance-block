@@ -11,6 +11,7 @@ from app.core.database import get_db
 from app.models.entities import User
 from app.scheduling.baseline_planner import GreedyBaselinePlanner
 from app.schemas.schemas import (
+    ConflictStatusUpdate,
     ScheduleRunRequest,
     ScheduleTimelineResponse,
     WhatIfRequest,
@@ -164,11 +165,39 @@ def list_schedule_conflicts(
     run_id: uuid.UUID,
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
+    category: str | None = None,
+    severity: str | None = None,
+    status_filter: str | None = Query(default=None, alias="status"),
     db: Session = Depends(get_db),
     _actor: User = Depends(get_current_user),
 ):
     try:
-        return SchedulingService(db).list_conflicts(run_id, page, page_size)
+        return SchedulingService(db).list_conflicts(
+            run_id,
+            page,
+            page_size,
+            category=category,
+            severity=severity,
+            status=status_filter,
+        )
+    except SchedulingServiceError as error:
+        raise _service_error(error) from error
+
+
+@router.patch("/scheduling/conflicts/{conflict_id}")
+def update_schedule_conflict_status(
+    conflict_id: uuid.UUID,
+    payload: ConflictStatusUpdate,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_role(["PLANNER", "ADMIN"])),
+):
+    try:
+        return SchedulingService(db).update_conflict_status(
+            conflict_id,
+            payload.status,
+            payload.comment,
+            actor.id,
+        )
     except SchedulingServiceError as error:
         raise _service_error(error) from error
 

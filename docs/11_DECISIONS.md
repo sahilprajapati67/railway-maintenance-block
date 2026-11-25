@@ -557,6 +557,10 @@ decisions are recorded here as D-12.
   adjustments are bounded to -1440 through +1440 minutes and cannot make the
   resulting delay negative; durations are 1 through 1440 minutes; priority
   scores are 0 through 100.
+- WHAT-IF CP-SAT runs receive the baseline's feasible assignments as advisory
+  solution hints to reduce unrelated plan churn. Hints do not constrain the
+  solver and are not supplied to regular optimiser or naive greedy baseline
+  runs.
 - What-if `change_penalty` is an optional top-level request weight: omitted
   uses 10,000 integer objective units, explicit zero disables it, and the
   maximum is 1,000,000. Apply it once for each task whose assignment state,
@@ -640,14 +644,211 @@ decisions are recorded here as D-12.
   addable task. If the check cannot determine addability or a joint blocker,
   use `UNKNOWN`. Do not infer these results from an invalid schedule.
 - **Optional earliness weight proposal (not implemented):** completion time
-  is not currently in the optimiser objective. The 3-of-5 pack availability
-  comparison where the optimiser is lower than the naive baseline is therefore
-  an existing evaluation result, not a bug. A future optional non-negative
-  integer `earliness_weight` could reward earlier task completion. Proposed
-  default: `0` (off), upper bound: to be decided before implementation.
+  is not currently in the optimiser objective. The original 3-of-5 pack
+  availability comparison where the optimiser is lower than the naive
+  baseline is therefore an existing evaluation result, not a bug. A future
+  optional non-negative integer `earliness_weight` could reward earlier task
+  completion. Proposed default: `0` (off), upper bound: to be decided before
+  implementation.
 - **Deterministic test timing (approved):** tests may set a test-only
   `max_deterministic_time` bound, default off. It is not a production API or
   seed change; production continues to use the configured wall-clock limit.
+
+### D-13 dated amendment — 2026-11-22
+
+The original measured five-pack result remains lower in 3/5 packs:
+
+| Scenario pack | Naive baseline availability (%) | Optimizer availability (%) | Optimizer minus baseline (percentage points) |
+|---|---:|---:|---:|
+| normal_operations | 64.34 | 62.40 | -1.94 |
+| train_delay_disruption | 64.03 | 64.17 | +0.14 |
+| resource_shortage | 55.45 | 54.77 | -0.68 |
+| peak_traffic | 64.34 | 65.59 | +1.25 |
+| cross_department_shared_block | 64.34 | 62.35 | -1.99 |
+
+Subsequent comparison-test invocations have produced different optimizer
+placements and availability rankings. A latest rerun with the 30-second
+request limit and test-only `max_deterministic_time=10.0` produced the
+following diagnostic result:
+
+| Scenario pack | Naive baseline availability (%) | Optimizer availability (%) | Optimizer minus baseline (percentage points) |
+|---|---:|---:|---:|
+| normal_operations | 64.34 | 62.78 | -1.56 |
+| train_delay_disruption | 64.03 | 63.36 | -0.67 |
+| resource_shortage | 55.45 | 54.43 | -1.02 |
+| peak_traffic | 64.34 | 63.81 | -0.53 |
+| cross_department_shared_block | 64.34 | 63.26 | -1.08 |
+
+That rerun is lower in 5/5 packs and does not replace the original 3/5
+evaluation result.
+
+After deterministic ordering was added for section/window tie-breaks and
+greedy hints, two consecutive comparison-test invocations produced the same
+result:
+
+| Scenario pack | Naive baseline availability (%) | Optimizer availability (%) | Optimizer minus baseline (percentage points) |
+|---|---:|---:|---:|
+| normal_operations | 64.34 | 64.44 | +0.10 |
+| train_delay_disruption | 64.03 | 63.49 | -0.54 |
+| resource_shortage | 55.45 | 54.14 | -1.31 |
+| peak_traffic | 64.34 | 61.65 | -2.69 |
+| cross_department_shared_block | 64.34 | 63.51 | -0.83 |
+
+This repeatable rerun is lower in 4/5 packs. It is a new, stable diagnostic
+result following the solver-ordering change, not a replacement of the original
+3/5 historical measurement. Completion time is not in the optimiser
+objective; the optional earliness weight remains unimplemented and requires
+a separate decision.
+
+## D-14 · Conflict status is triage metadata
+
+- `PATCH /scheduling/conflicts/{conflict_id}` is restricted to PLANNER and
+  ADMIN. The body contains `status` (`OPEN`, `RESOLVED`, or `DISMISSED`) and
+  an optional comment, trimmed and limited to 1000 characters. DISMISSED
+  requires a non-blank comment. Status triage never changes solver status,
+  run `validation_status`, or `review_status`.
+- Repeating the current status is a 200 no-op with no audit event. Any actual
+  status change on an APPROVED run returns 409. Every real change records one
+  audit row in the same transaction with before/after status and comment.
+- A hard validator violation is represented by `severity=CRITICAL` and a
+  `conflict_type` other than `UNASSIGNED_TASK`; it cannot be dismissed.
+  WARNING conflicts and `UNASSIGNED_TASK` reason records may be dismissed.
+- On revalidation, preserve triage status, comment, actor, and timestamp when
+  the regenerated conflict has the same conflict type, reason code, category,
+  sorted task IDs, sorted train-run IDs, and section ID. Non-matching
+  conflicts are regenerated with their default OPEN status.
+
+## D-15 · Demo approval lifecycle
+
+- Add `POST /scheduling/runs/{run_id}/submit`, restricted to PLANNER and
+  ADMIN. Submission is permitted only for an OPTIMAL or FEASIBLE run with
+  `validation_status=VALID` and `review_status=DRAFT`; it records
+  `SUBMITTED`, the submitting user, submission time, and an audit row in one
+  transaction. Persist `submitted_by` and `submitted_at` on `schedule_runs`
+  so the reviewer check is tied to the actual submission, not run creation.
+- `POST /approvals` is restricted to REVIEWER and ADMIN. Only SUBMITTED runs
+  are reviewable. The submitter cannot decide their own submission,
+  including when that submitter is an ADMIN. Re-run the independent validator
+  in the decision transaction; refuse APPROVED with 409 unless the current
+  persisted schedule remains VALID. A valid approval atomically records the
+  approval, audit row, `review_status=APPROVED`, and each run block as
+  `block_type=APPROVED_DEMO`, `status=APPROVED`. Rejected and changes-requested
+  decisions record their comment and history, but do not change blocks.
+- Decision comments are required for REJECTED and CHANGES_REQUESTED. All
+  approval responses carry the exact disclaimer
+  `"Demo approval only — not a railway operational authorisation. Requires authorised operational review."`.
+  Approval is a demo review state only and is never a block permission.
+- **Task-status proposal:** leave task statuses unchanged on approval. The
+  D-08 rule says SCHEDULED is set by the scheduling module, but approval is
+  not execution and current task-status semantics do not define an
+  operational handoff. Do not silently transition tasks to SCHEDULED.
+- **Resubmission proposal:** this phase permits submission only from DRAFT.
+  REJECTED and CHANGES_REQUESTED runs remain readable and are not directly
+  resubmittable; a future revision/resubmission flow needs an explicit
+  decision rather than mutating an already-reviewed run.
+- `GET /approvals`, `GET /approvals/{id}`, and
+  `GET /scheduling/runs/{run_id}/approvals` are paginated/readable by all
+  authenticated roles.
+
+## D-16 · Alert evaluation and delivery
+
+- Preserve the six D-07 categories and triggers. `LOW_UTILISATION` uses the
+  existing configurable threshold, default 40% block utilisation; expose it
+  as `ALERT_LOW_UTILISATION_THRESHOLD_PCT` and validate it in [0, 100].
+- Evaluate stored-run alerts after normal run and what-if creation, and on
+  demand via PLANNER/ADMIN `POST /dashboard/alerts/evaluate`. The overdue
+  critical trigger compares due time to the run's simulated planning date,
+  never the host wall clock. For an on-demand evaluation without a run ID,
+  use the latest run for the requested corridor; an explicit run ID must
+  belong to the requested corridor if both are supplied.
+- Deduplicate by a unique stable key derived from category, corridor,
+  affected entity IDs, and the relevant simulated service date (or
+  simulation-time interval for a run-level event). Repeated evaluations of
+  the same fact do not create another alert or reset its status. A later
+  simulated date is a distinct fact. New records include a concise,
+  non-authoritative message and source `SIMULATED` or `DERIVED`; never
+  describe a planning alert as a real hazard.
+- Persist an alert status change and its audit row atomically. Notify only
+  currently connected, authenticated operations WebSocket clients with a
+  non-authoritative `alert` event; clients re-fetch the alert for current
+  status.
+
+## D-17 · Dashboard and report semantics
+
+- Dashboard `date` is a simulation/service date. On-time performance is the
+  percentage of RUNNING simulated train runs whose `simulated_delay_minutes`
+  is at most 5 minutes; return the threshold with the value. No running
+  train runs yields null, not 100%. Dashboard counts and KPIs identify their
+  `SIMULATED` or `DERIVED` provenance.
+- Summary open tasks exclude COMPLETED and CANCELLED; critical tasks are
+  severity CRITICAL or urgency IMMEDIATE. Latest valid run means the newest
+  OPTIMAL/FEASIBLE run with `validation_status=VALID`. Report resource
+  utilisation from the existing scheduling metrics implementation, and
+  open conflicts/alerts by OPEN status.
+- Reports reuse the scheduling metrics module for the corrected D-08
+  asset-availability KPI. Show measured baseline and optimiser values
+  plainly; do not calculate or label percentage improvements.
+- CSV output uses a header row and carries the exact disclaimer
+  `"SIMULATED — demo schedule, requires authorised operational review"`.
+  Formula-leading cells beginning with `=`, `+`, `-`, or `@` are escaped
+  with a leading apostrophe. Non-feasible or invalid runs are exportable
+  only with explicit solver and validation status; never label them valid.
+- Keep the existing audit-log access rule (ADMIN and PLANNER) and its
+  `entity_type`, `entity_id`, `page`, and `page_size` filters. Activity
+  summaries are readable text and omit credentials and secret values.
+
+## D-18 · Database migration readiness
+
+- `/ready` remains a read-only readiness probe. It returns 503 with
+  `DATABASE_MIGRATIONS_PENDING` when the connected database's Alembic
+  revision set differs from repository heads; include current and expected
+  revision IDs, not connection secrets. A missing/empty migration version
+  is pending. Database connectivity failures remain a distinct 503.
+- Do not apply migrations automatically at startup. Development operators
+  apply `alembic upgrade head` explicitly after verifying the configured
+  target.
+
+## D-19 · Model-faithful priority explanations and scheduling time limits
+
+- An ML priority result reports the classifier's predicted priority band and
+  expected class-midpoint score on a 0–100 scale. The score is the sum of
+  `class_probability × representative_value` for LOW 12.5, MEDIUM 37, HIGH
+  62, and CRITICAL 87.5. Rule contributions are never rescaled to match it.
+- ML results include a separate `rule_reference` with the unscaled rule score,
+  band, and capped contributions, labelled `Rule-based reference score`.
+  Synthetic-label disclosures belong in `notices`, not in factor rows.
+- The scheduling API's default time limit remains 8 seconds, capped at 30
+  seconds. The Block Scheduling UI sends 15 seconds by default and lets
+  PLANNER/ADMIN users edit it up to that cap. A shorter budget may return a
+  valid FEASIBLE result without proving optimality; a longer budget may permit
+  OPTIMAL status. Solver-only `solve_time_ms` and end-to-end `total_time_ms`
+  remain separate.
+- Independent addability diagnostics are capped at 50 ms per task. If a
+  diagnostic cannot establish addability in that budget, preserve `UNKNOWN`;
+  this cap does not affect the solver's model, time budget, status, or
+  assignments.
+
+## D-20 · Read-only settings and admin user management
+
+- `GET /settings/system` is available to authenticated roles and exposes
+  application/environment status, migration heads, connector backend, and
+  scheduler defaults without secrets or automatic migration behavior.
+- User listing, creation, and activation/deactivation are ADMIN-only. These
+  operations reuse the existing `users` and `audit_logs` tables; passwords
+  are hashed and never returned or written to audit data.
+- New passwords require at least 12 characters, an uppercase letter, a
+  lowercase letter, and a digit; they must not exceed bcrypt's 72-byte input
+  limit. User creation and status changes are audit-logged. Self-deactivation
+  and deactivation of the last active ADMIN are refused with 409. Same-state
+  status requests are no-ops.
+- No preference toggles are exposed unless the corresponding preference is
+  implemented and persisted.
+
+## D-21 · UI redesign visual specification and light theme
+
+- Light theme replaces the dark palette of `docs/04` sections 1 and 11; `docs/12_UI_REDESIGN_SPEC.md` is the binding visual spec.
+- All functional requirements, safety boundaries, provenance rules, and simulation contracts in `docs/01`–`10` remain in full force.
+- The redesign is visual only: no behaviour, API endpoints, props-contracts, or domain meaning changes.
 
 ---
 
@@ -662,6 +863,8 @@ No decision introduces a real operational risk. Specific notes:
 | D-07 Alerts | All alerts labelled SIMULATED; none imply operational hazard. ✓ |
 | D-05 What-if runs | Baseline immutability enforced at validator and DB levels. ✓ |
 | D-02 Corridor | Fully synthetic; no real geographic or operational claims. ✓ |
+| D-20 Settings and admin users | No secrets are exposed; account changes are audited; no operational controls are added. ✓ |
+| D-21 UI Redesign | Purely visual design refresh; all safety copy, provenance badges, and approval disclaimers are preserved. ✓ |
 
 No decisions in this file are considered unsafe relative to the safety
 boundaries in `01_PRD.md §5` and `10_ANTIGRAVITY_AGENT_GUIDE.md §2`.

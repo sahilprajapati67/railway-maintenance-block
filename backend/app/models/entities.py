@@ -95,7 +95,9 @@ class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         "Approval", back_populates="reviewer"
     )
     created_schedules: Mapped[list["ScheduleRun"]] = relationship(
-        "ScheduleRun", back_populates="creator"
+        "ScheduleRun",
+        back_populates="creator",
+        foreign_keys="[ScheduleRun.created_by]",
     )
 
 
@@ -807,12 +809,20 @@ class ScheduleRun(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+    submitted_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    submitted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     corridor: Mapped[Corridor] = relationship(
         "Corridor", back_populates="schedule_runs"
     )
     creator: Mapped[User | None] = relationship(
-        "User", back_populates="created_schedules"
+        "User",
+        back_populates="created_schedules",
+        foreign_keys=[created_by],
     )
     parent_run: Mapped["ScheduleRun | None"] = relationship(
         "ScheduleRun", remote_side="ScheduleRun.id", back_populates="what_if_copies"
@@ -897,6 +907,11 @@ class SchedulingConflict(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             "status IN ('OPEN', 'RESOLVED', 'DISMISSED')",
             name="chk_conflict_status_valid",
         ),
+        CheckConstraint(
+            "status <> 'DISMISSED' OR "
+            "(status_comment IS NOT NULL AND length(btrim(status_comment)) > 0)",
+            name="chk_conflict_dismissed_comment",
+        ),
         Index("idx_conflicts_run_status", "schedule_run_id", "status"),
     )
 
@@ -929,6 +944,15 @@ class SchedulingConflict(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     status: Mapped[str] = mapped_column(
         String(20), default="OPEN", nullable=False
     )  # OPEN, RESOLVED, DISMISSED
+    status_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status_updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    status_updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     schedule_run: Mapped[ScheduleRun] = relationship(
         "ScheduleRun", back_populates="conflicts"
@@ -1029,6 +1053,7 @@ class Alert(Base, UUIDPrimaryKeyMixin):
             "data_source_type IN ('PUBLIC_REFERENCE', 'SIMULATED', 'MANUAL_DEMO', 'DERIVED')",
             name="chk_alerts_data_source_type",
         ),
+        UniqueConstraint("deduplication_key", name="uq_alerts_deduplication_key"),
         Index(
             "idx_alerts_corridor_status_created", "corridor_id", "status", "created_at"
         ),
@@ -1050,9 +1075,11 @@ class Alert(Base, UUIDPrimaryKeyMixin):
     severity: Mapped[str] = mapped_column(
         String(20), nullable=False
     )  # WARNING, CRITICAL
+    message: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(
         String(20), default="OPEN", nullable=False
     )  # OPEN, ACKNOWLEDGED, RESOLVED
+    deduplication_key: Mapped[str] = mapped_column(String(64), nullable=False)
     payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     data_source_type: Mapped[str] = mapped_column(
         String(30), default="SIMULATED", nullable=False

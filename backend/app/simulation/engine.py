@@ -19,17 +19,15 @@ from sqlalchemy.orm import Session
 
 from app.models.entities import (
     Route,
-    RouteStop,
     SimulationScenario,
     TrainPositionSnapshot,
     TrainRun,
 )
 from app.simulation.geometry import (
+    bearing_from_segment,
     cumulative_segment_lengths,
     position_at_distance,
-    bearing_from_segment,
 )
-
 
 BASE_RATE_SIM_SECONDS_PER_REAL_SECOND = 60
 MIN_SPEED_MULTIPLIER = 0.5

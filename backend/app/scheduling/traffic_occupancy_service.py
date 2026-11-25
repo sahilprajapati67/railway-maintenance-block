@@ -5,14 +5,18 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Iterable
 
-from app.scheduling.types import OccupancyInterval, TrainRunInput
+from app.scheduling.types import (
+    DEFAULT_SAFETY_BUFFER_MINUTES,
+    OccupancyInterval,
+    TrainRunInput,
+)
 
 
 def build_occupancy_intervals(
     train_runs: Iterable[TrainRunInput],
     planning_start: datetime,
     planning_end: datetime,
-    safety_buffer_minutes: int = 5,
+    safety_buffer_minutes: int = DEFAULT_SAFETY_BUFFER_MINUTES,
 ) -> list[OccupancyInterval]:
     """Derive unbuffered edge occupancy, retaining the horizon buffer margin.
 
@@ -87,7 +91,7 @@ class TrafficOccupancyService:
         train_runs: Iterable[TrainRunInput],
         planning_start: datetime,
         planning_end: datetime,
-        safety_buffer_minutes: int = 5,
+        safety_buffer_minutes: int = DEFAULT_SAFETY_BUFFER_MINUTES,
     ) -> list[OccupancyInterval]:
         return build_occupancy_intervals(
             train_runs,

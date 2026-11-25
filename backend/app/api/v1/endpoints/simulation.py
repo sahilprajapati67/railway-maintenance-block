@@ -1,14 +1,14 @@
 """Train-run and deterministic simulation REST endpoints."""
 
-from datetime import date
 import uuid
+from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user, require_role
 from app.core.database import get_db
-from app.models.entities import Route, TrainRun, User
+from app.models.entities import Route, SimulationScenario, TrainRun, User
 from app.schemas.schemas import (
     PaginatedResponse,
     SimulationSeekRequest,
@@ -20,6 +20,52 @@ from app.schemas.schemas import (
 from app.simulation.engine import get_simulation_engine
 
 router = APIRouter()
+
+
+@router.get("/simulation/scenarios")
+def list_simulation_scenarios(
+    db: Session = Depends(get_db), _user: User = Depends(get_current_user)
+):
+    scenarios = (
+        db.query(SimulationScenario)
+        .order_by(SimulationScenario.name.asc(), SimulationScenario.id.asc())
+        .all()
+    )
+    return {
+        "items": [
+            {
+                "id": item.id,
+                "name": item.name,
+                "seed": item.seed,
+                "description": item.description,
+                "is_active": item.is_active,
+                "data_status": "SIMULATED",
+            }
+            for item in scenarios
+        ],
+        "total": len(scenarios),
+        "data_status": "SIMULATED",
+    }
+
+
+@router.post("/simulation/scenarios/{scenario_id}/activate", response_model=SimulationStateResponse)
+def activate_simulation_scenario(
+    scenario_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_role(["PLANNER", "ADMIN"])),
+):
+    scenario = db.get(SimulationScenario, scenario_id)
+    if scenario is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error": {"code": "NOT_FOUND", "message": "Simulation scenario not found", "details": []}},
+        )
+    db.query(SimulationScenario).update({SimulationScenario.is_active: False}, synchronize_session=False)
+    scenario.is_active = True
+    db.commit()
+    engine = get_simulation_engine()
+    engine.reload(db)
+    return _state_response(engine.get_state())
 
 
 def _active_engine(db: Session):

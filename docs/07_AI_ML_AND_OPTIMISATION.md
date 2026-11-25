@@ -66,11 +66,19 @@ real-world accuracy.
 
 ### 2.4 Explanation
 
-Use feature contribution or rule contribution. Example: "Critical
-priority because the defect severity is critical, the asset is highly
-critical, and the task is overdue by 9 days."
+For `RULE_BASED` results, explain the weighted rule score with its unscaled
+factor contributions; each contribution remains within that rule's configured
+cap, and the contributions sum to the rule score. For `ML` results, return the
+model's predicted band and its expected class-midpoint score on a 0–100 scale:
+sum(class probability × representative value), using LOW 12.5, MEDIUM 37,
+HIGH 62, and CRITICAL 87.5. Do not present rule contributions as ML
+contributions. Return the independent, unscaled rule result in a clearly
+labelled `rule_reference` block, and keep synthetic-training disclosure in a
+separate `notices` field, never among factors.
 
-Never fabricate explanations that do not match the model output.
+Never fabricate explanations that do not match the model output. Example
+rule-based explanation: "Critical priority because the defect severity is
+critical, the asset is highly critical, and the task is overdue by 9 days."
 
 ## 3. Optional train delay prediction
 
@@ -166,11 +174,13 @@ For tasks that are individually feasible, test with the independent
 validator whether they can be added while every existing assignment remains
 fixed. If they cannot be added and CP-SAT proves `OPTIMAL`, report
 `OPTIMISER_TRADEOFF`. If they can be added and the status is `FEASIBLE`,
-report `SOLVER_LIMIT_REACHED`. If they can be added despite an `OPTIMAL`
-status, raise an explicit solver-consistency error. If addability or a
-joint blocker cannot be determined, report `UNKNOWN`. Do not infer these
-outcomes from an invalid schedule. Avoid claiming one exact cause if
-multiple constraints jointly prevent assignment.
+report `SOLVER_LIMIT_REACHED`. Bound each independent addability check to
+50 ms; if it expires, report `UNKNOWN` rather than delaying the schedule
+run without limit. If they can be added despite an `OPTIMAL` status, raise
+an explicit solver-consistency error. If addability or a joint blocker
+cannot be determined, report `UNKNOWN`. Do not infer these outcomes from
+an invalid schedule. Avoid claiming one exact cause if multiple
+constraints jointly prevent assignment.
 
 ## 5. Multi-department coordination
 

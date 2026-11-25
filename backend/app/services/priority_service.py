@@ -4,7 +4,7 @@ import hashlib
 import json
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 
 import joblib
 import pandas as pd
@@ -107,7 +107,8 @@ class PriorityService:
                 "model_version": "priority-rules-v1",
                 "feature_values": features,
                 "explanation": explanation,
-                "synthetic_disclosure": None,
+                "rule_reference": None,
+                "notices": [],
             }
 
         frame = pd.DataFrame([{column: features.get(column, 0.0) for column in FEATURE_COLUMNS}])
@@ -121,39 +122,23 @@ class PriorityService:
         if predicted in {"LOW", "MEDIUM", "HIGH", "CRITICAL"}:
             ml_band = predicted
 
-        rule_score = float(rule_result["score"])
-        scaled_factors = []
-        for factor in rule_result["factors"]:
-            scaled = factor.copy()
-            scaled["contribution"] = round(
-                float(factor["contribution"]) * ml_score / rule_score
-                if rule_score
-                else 0.0,
-                2,
-            )
-            scaled_factors.append(scaled)
-        difference = round(ml_score - sum(float(item["contribution"]) for item in scaled_factors), 2)
-        if scaled_factors:
-            scaled_factors[-1]["contribution"] = round(float(scaled_factors[-1]["contribution"]) + difference, 2)
-
-        disclosure = "Synthetic-label experimental model; results are not more accurate than rules."
-        scaled_factors.append({
-            "factor": "synthetic_disclosure",
-            "value": "SIMULATED",
-            "normalized_value": 0.0,
-            "contribution": 0.0,
-            "reason": disclosure,
-        })
-        features["synthetic_labels"] = True
-        features["model_disclosure"] = "synthetic labels"
+        rule_reference = {
+            "label": "Rule-based reference score",
+            "score": rule_result["score"],
+            "priority_band": rule_result["priority_band"],
+            "factors": rule_result["factors"],
+        }
         return {
             "score": ml_score,
             "priority_band": ml_band,
             "model_type": "ML",
             "model_version": str(metadata.get("model_version", "priority-synthetic-v1")),
             "feature_values": features,
-            "explanation": scaled_factors,
-            "synthetic_disclosure": "synthetic labels",
+            "explanation": [],
+            "rule_reference": rule_reference,
+            "notices": [
+                "Synthetic-label experimental model; results are not more accurate than rules."
+            ],
         }
 
     def run(
@@ -182,7 +167,8 @@ class PriorityService:
                 explanation={
                     "factors": scored["explanation"],
                     "as_of": as_of.isoformat(),
-                    "synthetic_disclosure": scored["synthetic_disclosure"],
+                    "rule_reference": scored["rule_reference"],
+                    "notices": scored["notices"],
                 },
             )
             self.db.add(result)
@@ -201,8 +187,9 @@ class PriorityService:
                 "model_version": scored["model_version"],
                 "feature_values": scored["feature_values"],
                 "explanation": scored["explanation"],
+                "rule_reference": scored["rule_reference"],
+                "notices": scored["notices"],
                 "as_of": as_of.isoformat(),
-                "synthetic_disclosure": scored["synthetic_disclosure"],
                 "data_status": "SIMULATED",
                 "created_at": result.created_at,
             })

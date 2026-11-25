@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiFetch } from '../../lib/apiClient.js'
-import { getStoredToken } from '../../lib/authStore.js'
+import { getStoredToken, getStoredUser } from '../../lib/authStore.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 
@@ -9,6 +9,10 @@ export default function useSimulation() {
   const [stale, setStale] = useState(false)
   const [snapshots, setSnapshots] = useState([])
   const [simulationState, setSimulationState] = useState(null)
+  const [scenarios, setScenarios] = useState([])
+  const [scenarioNameError, setScenarioNameError] = useState('')
+  const [alertEvents, setAlertEvents] = useState([])
+  const [alertCount, setAlertCount] = useState(0)
   const socketRef = useRef(null)
   const reconnectRef = useRef(null)
   const attemptRef = useRef(0)
@@ -30,6 +34,11 @@ export default function useSimulation() {
     }
     socket.onmessage = (event) => {
       const payload = JSON.parse(event.data)
+      if (payload.event === 'alert' && payload.alert) {
+        setAlertEvents((current) => [...current, payload.alert])
+        return
+      }
+      if (payload.event && payload.event !== 'snapshot') return
       setSnapshots(payload.trains ?? [])
       setSimulationState((current) => ({
         ...(current ?? {}),
@@ -60,6 +69,15 @@ export default function useSimulation() {
     apiFetch('/api/v1/simulation/state')
       .then(setSimulationState)
       .catch(() => setSimulationState(null))
+  }, [])
+
+  useEffect(() => {
+    apiFetch('/api/v1/simulation/scenarios')
+      .then((response) => setScenarios(response.items ?? []))
+      .catch((error) => {
+        setScenarios([])
+        setScenarioNameError(error.message || 'Scenario names could not be loaded.')
+      })
   }, [])
 
   const refreshState = useCallback(async () => {
@@ -100,6 +118,14 @@ export default function useSimulation() {
     stale,
     snapshots,
     simulationState,
+    userRole: getStoredUser()?.role,
+    scenarioNameError,
+    scenarioName: scenarios.find(
+      (scenario) => String(scenario.id) === String(simulationState?.scenario_id),
+    )?.name ?? null,
+    alertEvents,
+    alertCount,
+    setAlertCount,
     refreshState,
     start,
     pause,

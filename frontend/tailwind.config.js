@@ -1,40 +1,41 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: [
-    './index.html',
-    './src/**/*.{js,jsx}',
-  ],
+  content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
-      // ── RailSync Design Tokens (04_UI_UX_DESIGN_SPEC §11) ────────────────
       colors: {
-        'rs-bg':        '#0B1220',   // app background
-        'rs-sidebar':   '#0F172A',   // sidebar
-        'rs-surface':   '#111C2E',   // card / panel surface
-        'rs-elevated':  '#172338',   // elevated surface (modals, drawers)
-        'rs-border':    '#26354B',   // border
-        'rs-text':      '#E8EEF7',   // primary text
-        'rs-muted':     '#91A0B7',   // secondary text
-        'rs-cyan':      '#22D3EE',   // accent cyan (active route, selected train)
-        'rs-blue':      '#3B82F6',   // accent blue
-        'rs-green':     '#22C55E',   // success / available
-        'rs-amber':     '#F59E0B',   // warning / planned maintenance
-        'rs-red':       '#EF4444',   // danger / conflict
-        'rs-violet':    '#A78BFA',   // AI accent
+        bg: 'var(--color-bg)', surface: 'var(--color-surface)', 'surface-alt': 'var(--color-surface-alt)',
+        border: 'var(--color-border)', text: 'var(--color-text)', muted: 'var(--color-text-muted)',
+        primary: 'var(--color-primary)', 'primary-hover': 'var(--color-primary-hover)', 'primary-soft': 'var(--color-primary-soft)',
+        'on-primary': 'var(--color-on-primary)', focus: 'var(--color-focus)',
+        success: 'var(--color-success)', 'success-soft': 'var(--color-success-soft)',
+        warning: 'var(--color-warning)', 'warning-soft': 'var(--color-warning-soft)',
+        danger: 'var(--color-danger)', 'danger-soft': 'var(--color-danger-soft)',
+        info: 'var(--color-info)', 'info-soft': 'var(--color-info-soft)',
+        ai: 'var(--color-ai)', 'ai-soft': 'var(--color-ai-soft)',
+        'dept-eng': 'var(--color-dept-eng)', 'dept-eng-soft': 'var(--color-dept-eng-soft)',
+        'dept-trd': 'var(--color-dept-trd)', 'dept-trd-soft': 'var(--color-dept-trd-soft)',
+        'dept-snt': 'var(--color-dept-snt)', 'dept-snt-soft': 'var(--color-dept-snt-soft)',
+        'banner-bg': 'var(--color-banner-bg)', 'banner-text': 'var(--color-banner-text)', 'banner-border': 'var(--color-banner-border)',
+        'hero-from': 'var(--color-hero-from)', 'hero-to': 'var(--color-hero-to)', 'hero-accent': 'var(--color-hero-accent)',
+        'map-normal': 'var(--map-normal)', 'map-occupied': 'var(--map-occupied)', 'map-planned': 'var(--map-planned)',
+        'map-active': 'var(--map-active)', 'map-blocked': 'var(--map-blocked)', 'map-now': 'var(--map-now)',
+        'map-station-fill': 'var(--map-station-fill)', 'map-station-stroke': 'var(--map-station-stroke)',
+        'chart-1': 'var(--chart-1)', 'chart-2': 'var(--chart-2)', 'chart-3': 'var(--chart-3)',
+        'chart-4': 'var(--chart-4)', 'chart-5': 'var(--chart-5)', 'chart-6': 'var(--chart-6)',
+        'rs-bg': 'var(--color-bg)', 'rs-sidebar': 'var(--color-surface)', 'rs-surface': 'var(--color-surface)',
+        'rs-elevated': 'var(--color-surface-alt)', 'rs-border': 'var(--color-border)', 'rs-text': 'var(--color-text)',
+        'rs-muted': 'var(--color-text-muted)', 'rs-cyan': 'var(--color-primary)', 'rs-blue': 'var(--color-primary)',
+        'rs-green': 'var(--color-success)', 'rs-amber': 'rgb(180 83 9 / <alpha-value>)', 'rs-red': 'var(--color-danger)', 'rs-violet': 'var(--color-ai)',
       },
-      fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-      },
+      fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'] },
       fontSize: {
-        // Tabular numerals for IDs, times and KPIs (04_UI_UX_DESIGN_SPEC §11)
-        'page-heading': ['26px', { lineHeight: '1.3', fontWeight: '600' }],
-        'card-heading': ['14px', { lineHeight: '1.4', fontWeight: '500' }],
-        'dense':        ['13px', { lineHeight: '1.4' }],
+        'page-heading': ['24px', { lineHeight: '32px', fontWeight: '600' }],
+        'card-heading': ['15px', { lineHeight: '22px', fontWeight: '600' }],
+        dense: ['13px', { lineHeight: '20px' }],
       },
-      boxShadow: {
-        'rs': '0 1px 3px 0 rgba(0,0,0,0.4)',
-        'rs-md': '0 4px 12px 0 rgba(0,0,0,0.5)',
-      },
+      borderRadius: { card: 'var(--radius-card)', control: 'var(--radius-control)', pill: 'var(--radius-pill)' },
+      boxShadow: { card: 'var(--shadow-card)', pop: 'var(--shadow-pop)' },
     },
   },
   plugins: [],

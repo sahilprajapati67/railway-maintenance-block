@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useCurrentUser } from '../../hooks/useMaintenance.js'
 import {
   useCreateScheduleRun,
+  useCreateNaiveBaseline,
   useScheduleAssignments,
   useScheduleConflicts,
   useScheduleRun,
@@ -11,15 +12,21 @@ import {
   useSchedulingHistory,
   useSchedulingReferences,
   useSaveScheduleDraft,
+  useSubmitScheduleRun,
   useValidateScheduleRun,
 } from '../../hooks/useScheduling.js'
+import { useScenarioServiceDate } from '../../hooks/useDashboard.js'
+import SchedulingTools from './SchedulingTools.jsx'
+import StatusPill from '../../components/ui/StatusPill.jsx'
+import DataBadge from '../../components/ui/DataBadge.jsx'
+import DeptTag from '../../components/ui/DeptTag.jsx'
 import './scheduling.css'
 
 const HORIZON_DAYS = { DAY: 1, WEEK: 7, MONTH: 31 }
 const EMPTY_ITEMS = []
 const BONUS_HELP = 'Optional. Integer bonus added to the objective for each scheduled overdue (or CRITICAL-band) task, in the same units as the priority weight. Blank uses the default (10).'
 const SETTINGS_DEFAULTS = {
-  time_limit_seconds: '8',
+  time_limit_seconds: '15',
   priority: '100',
   disruption: '30',
   block_fragmentation: '15',
@@ -41,6 +48,12 @@ function canWrite(role) {
   return role === 'PLANNER' || role === 'ADMIN'
 }
 
+function displayRunName(run) {
+  return run?.solver_name === 'MANUAL_BASELINE_GREEDY'
+    ? "Naive baseline — first-fit heuristic, not a real planner's schedule"
+    : run?.name || 'Schedule run'
+}
+
 function isValidRun(run) {
   return Boolean(
     run
@@ -48,10 +61,6 @@ function isValidRun(run) {
     && run.validation_status === 'VALID'
     && run.validation?.is_valid,
   )
-}
-
-function currentSchedulingDate() {
-  return new Date().toISOString().slice(0, 10)
 }
 
 function planningRange(date, horizon) {
@@ -147,7 +156,7 @@ function OptimizationDrawer({ settings, onChange, onClose, fieldErrors }) {
           <button type="button" className="sched-close-button" aria-label="Close settings" onClick={onClose}>×</button>
         </header>
         <label className="sched-field">
-          <span>Solver time limit (seconds)</span>
+          <span>Solver time limit (seconds) · up to 30 seconds</span>
           <input
             type="number"
             min="1"
@@ -215,7 +224,7 @@ function RunSummary({ run }) {
       <div className="sched-run-heading">
         <div>
           <p className="sched-eyebrow">RUN RESULT</p>
-          <h2>{run.name || 'Schedule run'}</h2>
+          <h2>{displayRunName(run)}</h2>
           <p className="sched-run-meta">Created {formatIndiaDateTime(run.created_at)}</p>
         </div>
         <div className="sched-run-badges">
@@ -223,7 +232,7 @@ function RunSummary({ run }) {
           <span className={`sched-validation-chip ${valid ? 'is-valid' : 'is-invalid'}`}>
             {run.validation_status ?? 'NOT VALIDATED'}
           </span>
-          <span className="sched-simulated-badge">SIMULATED</span>
+          <DataBadge type="SIMULATED" />
         </div>
       </div>
       <div className="sched-stat-grid">
@@ -262,7 +271,15 @@ function positionStyle(start, end, rangeStart, rangeEnd) {
   return { left: `${left}%`, width: `${width}%` }
 }
 
-function Timeline({ timeline, assignments, sections, taskById, departmentById, onSelect }) {
+function Timeline({
+  timeline,
+  assignments,
+  baselineAssignments,
+  sections,
+  taskById,
+  departmentById,
+  onSelect,
+}) {
   const rangeStart = new Date(timeline.planning_start_at).getTime()
   const rangeEnd = new Date(timeline.planning_end_at).getTime()
   const dayCount = Math.max(1, Math.ceil((rangeEnd - rangeStart) / (24 * 60 * 60 * 1000)))
@@ -275,9 +292,13 @@ function Timeline({ timeline, assignments, sections, taskById, departmentById, o
       const laneAssignments = assignCardRows(
         assignments.filter((item) => item.section_id === sectionId),
       )
+      const laneBaselineAssignments = assignCardRows(
+        baselineAssignments.filter((item) => item.section_id === sectionId),
+      )
       const rowCount = Math.max(
         1,
         ...laneAssignments.map((item) => item.visualRow + 1),
+        ...laneBaselineAssignments.map((item) => item.visualRow + 1),
       )
       return {
         sectionId,
@@ -287,6 +308,7 @@ function Timeline({ timeline, assignments, sections, taskById, departmentById, o
           section_code: timelineSection.code,
         },
         assignments: laneAssignments,
+        baselineAssignments: laneBaselineAssignments,
         rowCount,
         windows: timeline.candidate_windows.filter(
           (item) => item.section_id === sectionId,
@@ -326,7 +348,7 @@ function Timeline({ timeline, assignments, sections, taskById, departmentById, o
           <div className="sched-lane-row" key={lane.sectionId}>
             <div className="sched-section-label">
               <strong>{lane.section?.section_code ?? lane.sectionId.slice(0, 8)}</strong>
-              <span>{lane.section?.status ?? 'SIMULATED'}</span>
+              <StatusPill status={lane.section?.status ?? 'SIMULATED'} label={lane.section?.status ?? 'SIMULATED'} />
             </div>
             <div
               className="sched-lane-track"
@@ -353,6 +375,18 @@ function Timeline({ timeline, assignments, sections, taskById, departmentById, o
                   aria-label={`SIMULATED train occupancy ${occupancy.train_number ?? occupancy.train_run_id}`}
                 />
               ))}
+              {lane.baselineAssignments.map((assignment) => (
+                <div
+                  key={`baseline-${assignment.id}`}
+                  className="sched-assignment-outline"
+                  style={{
+                    ...positionStyle(assignment.starts_at, assignment.ends_at, rangeStart, rangeEnd),
+                    top: `${6 + assignment.visualRow * 36}px`,
+                  }}
+                  title={`Baseline position · ${assignment.task_code ?? assignment.task_id} · ${formatIndiaDateTime(assignment.starts_at)}–${formatIndiaDateTime(assignment.ends_at)} IST`}
+                  aria-hidden="true"
+                />
+              ))}
               {lane.assignments.map((assignment) => {
                 const task = taskById.get(assignment.task_id)
                 const department = departmentById.get(task?.department_id)
@@ -372,7 +406,7 @@ function Timeline({ timeline, assignments, sections, taskById, departmentById, o
                     aria-label={`Inspect ${assignment.task_code}, ${departmentCode}, ${lane.section?.section_code ?? 'section'}`}
                     onClick={() => onSelect(assignment)}
                   >
-                    <span className="sched-card-department">{departmentCode}</span>
+                    <DeptTag code={departmentCode} className="sched-card-department" />
                     <span className="sched-card-code">{assignment.task_code}</span>
                   </button>
                 )
@@ -513,7 +547,7 @@ function RunHistory({ items, selectedRunId, onSelect, loading, error, onRetry })
               onClick={() => onSelect(run.schedule_run_id)}
             >
               <span className="sched-history-topline">
-                <strong>{run.name || 'Schedule run'}</strong>
+                <strong>{displayRunName(run)}</strong>
                 <StatusChip status={run.status} validationStatus={run.validation_status} />
               </span>
               {run.created_at && (
@@ -530,13 +564,16 @@ function RunHistory({ items, selectedRunId, onSelect, loading, error, onRetry })
 
 export default function SchedulingPage() {
   const [corridorId, setCorridorId] = useState('')
-  const [planningDate, setPlanningDate] = useState(currentSchedulingDate)
+  const [planningDate, setPlanningDate] = useState('')
   const [horizon, setHorizon] = useState('DAY')
   const [settings, setSettings] = useState(SETTINGS_DEFAULTS)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [departmentFilter, setDepartmentFilter] = useState('')
   const [selectedRunId, setSelectedRunId] = useState('')
   const [selectedAssignment, setSelectedAssignment] = useState(null)
+  const [comparisonBaselineId, setComparisonBaselineId] = useState('')
+  const [comparisonRunId, setComparisonRunId] = useState('')
+  const [showBaselineOutline, setShowBaselineOutline] = useState(false)
   const [fieldErrors, setFieldErrors] = useState({})
   const [actionError, setActionError] = useState('')
   const [actionNotice, setActionNotice] = useState('')
@@ -544,8 +581,15 @@ export default function SchedulingPage() {
 
   const userQuery = useCurrentUser()
   const corridorsQuery = useSchedulingCorridors()
+  const scenarioDateQuery = useScenarioServiceDate()
   const corridorList = corridorsQuery.data?.items ?? EMPTY_ITEMS
   const activeCorridorId = corridorId || corridorList[0]?.id || ''
+  const requestDate = planningDate || scenarioDateQuery.data || ''
+  useEffect(() => {
+    if (!planningDate && scenarioDateQuery.data) {
+      setPlanningDate(scenarioDateQuery.data)
+    }
+  }, [planningDate, scenarioDateQuery.data])
   const referencesQuery = useSchedulingReferences(activeCorridorId)
   const historyQuery = useSchedulingHistory(activeCorridorId)
   const historyItems = historyQuery.data?.items ?? EMPTY_ITEMS
@@ -558,8 +602,16 @@ export default function SchedulingPage() {
   const unassignedQuery = useScheduleUnassigned(activeRunId)
   const conflictsQuery = useScheduleConflicts(activeRunId)
   const createMutation = useCreateScheduleRun()
+  const baselineMutation = useCreateNaiveBaseline()
   const validateMutation = useValidateScheduleRun()
   const saveMutation = useSaveScheduleDraft()
+  const submitMutation = useSubmitScheduleRun()
+  const comparisonBaselineQuery = useScheduleRun(comparisonBaselineId)
+  const comparisonBaselineRun = comparisonBaselineQuery.data
+  const baselineAssignmentsQuery = useScheduleAssignments(
+    comparisonBaselineId,
+    showBaselineOutline && isValidRun(comparisonBaselineRun),
+  )
 
   const mayWrite = canWrite(userQuery.data?.role)
   const references = referencesQuery.data
@@ -571,6 +623,7 @@ export default function SchedulingPage() {
   const departmentById = useMemo(() => new Map(departments.map((item) => [item.id, item])), [departments])
   const resourceById = useMemo(() => new Map(resources.map((item) => [item.id, item])), [resources])
   const assignments = assignmentsQuery.data?.items ?? []
+  const baselineAssignments = baselineAssignmentsQuery.data?.items ?? EMPTY_ITEMS
   const unassignedItems = unassignedQuery.data?.items ?? []
   const visibleAssignments = assignments.filter((assignment) => (
     !departmentFilter || tasksById.get(assignment.task_id)?.department_id === departmentFilter
@@ -578,11 +631,40 @@ export default function SchedulingPage() {
   const currentCorridor = corridorList.find((item) => item.id === activeCorridorId)
   const validateDisabled = validateMutation.isPending || !activeRunId
   const saveDisabled = saveMutation.isPending || !validRun
+  const submitDisabled = submitMutation.isPending || !validRun || run?.review_status !== 'DRAFT'
 
   useEffect(() => {
     if (corridorId || !corridorList.length) return
     setCorridorId(corridorList[0].id)
   }, [corridorId, corridorList])
+
+  useEffect(() => {
+    if (!historyItems.length) {
+      setComparisonBaselineId('')
+      setComparisonRunId('')
+      return
+    }
+    const defaultBaseline = historyItems.find((item) => (
+      ['OPTIMAL', 'FEASIBLE'].includes(item.status)
+      && item.validation_status === 'VALID'
+    )) ?? historyItems[0]
+    if (!historyItems.some((item) => item.schedule_run_id === comparisonBaselineId)) {
+      setComparisonBaselineId(defaultBaseline.schedule_run_id)
+    }
+  }, [historyItems, comparisonBaselineId])
+
+  useEffect(() => {
+    if (!comparisonBaselineId) return
+    if (
+      comparisonRunId
+      && comparisonRunId !== comparisonBaselineId
+      && historyItems.some((item) => item.schedule_run_id === comparisonRunId)
+    ) return
+    const differentRun = activeRunId && activeRunId !== comparisonBaselineId
+      ? activeRunId
+      : historyItems.find((item) => item.schedule_run_id !== comparisonBaselineId)?.schedule_run_id
+    setComparisonRunId(differentRun ?? '')
+  }, [activeRunId, comparisonBaselineId, comparisonRunId, historyItems])
 
   function updateSetting(name, value) {
     setSettings((current) => ({ ...current, [name]: value }))
@@ -597,7 +679,7 @@ export default function SchedulingPage() {
     setFieldErrors({})
     try {
       const result = await createMutation.mutateAsync(
-        makeRequestPayload({ corridorId: activeCorridorId, date: planningDate, horizon, settings }),
+        makeRequestPayload({ corridorId: activeCorridorId, date: requestDate, horizon, settings }),
       )
       setSelectedRunId(result.schedule_run_id)
       setActionNotice('Schedule run created by the server.')
@@ -606,6 +688,21 @@ export default function SchedulingPage() {
       setFieldErrors(errors)
       if (Object.keys(errors).length) setSettingsOpen(true)
       setCreateError(error.message || 'Schedule generation failed.')
+    }
+  }
+
+  async function runNaiveBaseline() {
+    setActionError('')
+    setActionNotice('')
+    try {
+      const result = await baselineMutation.mutateAsync(
+        makeRequestPayload({ corridorId: activeCorridorId, date: requestDate, horizon, settings }),
+      )
+      setSelectedRunId(result.schedule_run_id)
+      setComparisonRunId(result.schedule_run_id)
+      setActionNotice('Naive baseline run created by the server.')
+    } catch (error) {
+      setActionError(error.message || 'The naive baseline could not be created.')
     }
   }
 
@@ -631,6 +728,18 @@ export default function SchedulingPage() {
     }
   }
 
+  async function submitSchedule() {
+    if (!activeRunId) return
+    setActionError('')
+    setActionNotice('')
+    try {
+      const result = await submitMutation.mutateAsync(activeRunId)
+      setActionNotice(`Server confirmed schedule submitted for review: ${result.review_status}.`)
+    } catch (error) {
+      setActionError(error.message || 'The server could not submit this schedule.')
+    }
+  }
+
   function selectCorridor(value) {
     setCorridorId(value)
     setSelectedRunId('')
@@ -652,7 +761,7 @@ export default function SchedulingPage() {
           <h1 className="text-page-heading text-rs-text font-bold">Block Scheduling</h1>
           <p className="sched-page-subtitle">Review candidate maintenance windows and generate a validated demo proposal.</p>
         </div>
-        <span className="sched-simulated-badge">SIMULATED</span>
+        <DataBadge type="SIMULATED" />
       </header>
 
       <div className="sched-simulation-note">
@@ -684,6 +793,11 @@ export default function SchedulingPage() {
             onChange={(event) => setPlanningDate(event.target.value)}
             required
           />
+          {scenarioDateQuery.isError && (
+            <small className="sched-inline-error">
+              Could not load the scenario service date. Choose a planning date manually.
+            </small>
+          )}
         </label>
         <label className="sched-field">
           <span>Horizon</span>
@@ -699,15 +813,24 @@ export default function SchedulingPage() {
             <button
               type="submit"
               className="maintenance-primary-button"
-              disabled={createMutation.isPending || !activeCorridorId || corridorsQuery.isLoading}
+              disabled={createMutation.isPending || !activeCorridorId || !requestDate || corridorsQuery.isLoading}
             >
               {createMutation.isPending ? 'Generating…' : 'Generate schedule'}
+            </button>
+            <button
+              type="button"
+              className="maintenance-secondary-button"
+              disabled={baselineMutation.isPending || !activeCorridorId || !requestDate || corridorsQuery.isLoading}
+              onClick={runNaiveBaseline}
+              title="Naive baseline — first-fit heuristic, not a real planner's schedule"
+            >
+              {baselineMutation.isPending ? 'Running baseline…' : 'Run naive baseline'}
             </button>
           </div>
         )}
         {corridorsQuery.isError && <p className="sched-inline-error" role="alert">{corridorsQuery.error.message}</p>}
         {!corridorsQuery.isLoading && !corridorsQuery.isError && corridorList.length === 0 && (
-          <p className="sched-panel-state">No corridor data is available from the backend.</p>
+          <p className="sched-panel-state">No corridor data is available from the backend. <a href="/data-simulation">Review data sources</a></p>
         )}
         {userQuery.isError && <p className="sched-inline-error" role="alert">{userQuery.error.message}</p>}
         {!mayWrite && userQuery.data?.role === 'REVIEWER' && (
@@ -755,6 +878,7 @@ export default function SchedulingPage() {
               <p className="sched-eyebrow">NO RUN SELECTED</p>
               <h2>{historyItems.length ? 'Select a schedule run' : 'No schedule proposal yet'}</h2>
               <p>{mayWrite ? 'Choose a saved run or generate a new SIMULATED schedule.' : 'A planner or administrator must create a proposal before it can be reviewed.'}</p>
+              {!mayWrite && <a href="/">Return to dashboard</a>}
             </section>
           )}
           {run && (
@@ -778,6 +902,19 @@ export default function SchedulingPage() {
                     title={!validRun ? 'Only a valid OPTIMAL or FEASIBLE run can be saved as a draft.' : undefined}
                   >
                     {saveMutation.isPending ? 'Saving…' : 'Save draft'}
+                  </button>
+                  <button
+                    type="button"
+                    className="maintenance-primary-button"
+                    onClick={submitSchedule}
+                    disabled={submitDisabled}
+                    title={
+                      !validRun || run?.review_status !== 'DRAFT'
+                        ? 'Only a valid OPTIMAL or FEASIBLE DRAFT run can be submitted for review.'
+                        : undefined
+                    }
+                  >
+                    {submitMutation.isPending ? 'Submitting…' : 'Submit for review'}
                   </button>
                 </div>
               )}
@@ -832,6 +969,7 @@ export default function SchedulingPage() {
                     <Timeline
                       timeline={timelineQuery.data}
                       assignments={visibleAssignments}
+                      baselineAssignments={showBaselineOutline ? baselineAssignments : EMPTY_ITEMS}
                       sections={sections}
                       taskById={tasksById}
                       departmentById={departmentById}
@@ -902,6 +1040,24 @@ export default function SchedulingPage() {
           />
         </aside>
       </div>
+
+      <SchedulingTools
+        runs={historyItems}
+        activeRunId={activeRunId}
+        references={references}
+        baselineRunId={comparisonBaselineId}
+        onBaselineRunChange={setComparisonBaselineId}
+        comparisonRunId={comparisonRunId}
+        onComparisonRunChange={setComparisonRunId}
+        onRunCreated={(runId) => {
+          setSelectedRunId(runId)
+          setComparisonRunId(runId)
+          setActionNotice('What-if run created by the server.')
+        }}
+        mayWrite={mayWrite}
+        showBaselineOutline={showBaselineOutline}
+        onShowBaselineOutlineChange={setShowBaselineOutline}
+      />
 
       {settingsOpen && mayWrite && (
         <OptimizationDrawer

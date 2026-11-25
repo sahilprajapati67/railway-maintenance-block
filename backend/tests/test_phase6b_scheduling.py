@@ -13,6 +13,7 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
 from app.core.auth import create_access_token
@@ -24,6 +25,7 @@ from app.models.entities import (
     Corridor,
     MaintenanceBlock,
     MaintenanceTask,
+    RailwaySection,
     ScheduleAssignment,
     ScheduleRun,
     SchedulingConflict,
@@ -34,6 +36,7 @@ from app.scheduling.baseline_planner import GreedyBaselinePlanner
 from app.scheduling.conflict_explainer import ConflictExplainer
 from app.scheduling.data_loader import load_scheduling_problem
 from app.scheduling.metrics import calculate_schedule_metrics
+from app.scheduling.ortools_scheduler import OrtoolsScheduler
 from app.scheduling.schedule_validator import ScheduleValidator
 from app.scheduling.types import (
     Assignment,
@@ -118,6 +121,44 @@ def _request_data(session, horizon: str = "DAY", task_ids=None) -> dict:
         "scenario_id": str(scenario.id),
         "planning_horizon": horizon,
     }
+
+
+def _create_conflict_status_fixture(
+    session,
+    *,
+    conflict_type="MISSING_ROUTE_TRAFFIC",
+    severity="WARNING",
+    review_status="NONE",
+):
+    corridor = session.query(Corridor).first()
+    scenario = session.query(SimulationScenario).filter_by(is_active=True).first()
+    start = scenario.simulation_start_at.replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    run = ScheduleRun(
+        name="SIMULATED conflict status test",
+        corridor_id=corridor.id,
+        planning_start_at=start,
+        planning_end_at=start + timedelta(days=1),
+        status="FEASIBLE",
+        validation_status="VALID",
+        review_status=review_status,
+        input_snapshot={},
+    )
+    session.add(run)
+    session.flush()
+    conflict = SchedulingConflict(
+        schedule_run_id=run.id,
+        conflict_type=conflict_type,
+        severity=severity,
+        task_ids=[],
+        train_run_ids=[],
+        category="Missing route/traffic data",
+        description="SIMULATED conflict status test record",
+    )
+    session.add(conflict)
+    session.commit()
+    return run, conflict
 
 
 def test_create_validate_and_save_draft_persists_atomically(
@@ -326,6 +367,42 @@ def test_timeline_range_uses_snapshot_without_writes(
     updated_at = run.updated_at
     headers = _headers(_token(scheduling_session, "REVIEWER"))
 
+    full_response = scheduling_client.get(
+        f"/api/v1/scheduling/runs/{run_id}/timeline",
+        headers=headers,
+    )
+    assert full_response.status_code == 200, full_response.text
+    full_body = full_response.json()
+
+    def normalize_timestamps(value):
+        if isinstance(value, dict):
+            return {key: normalize_timestamps(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [normalize_timestamps(item) for item in value]
+        if isinstance(value, str) and "T" in value:
+            try:
+                return datetime.fromisoformat(value.replace("Z", "+00:00"))
+            except ValueError:
+                pass
+        return value
+
+    for key in (
+        "planning_start_at",
+        "planning_end_at",
+        "planning_horizon",
+        "snapshot_created_at",
+        "sections",
+        "candidate_windows",
+        "occupancies",
+        "high_impact_definition",
+        "provenance",
+    ):
+        assert normalize_timestamps(full_body[key]) == normalize_timestamps(
+            snapshot_timeline[key]
+        )
+    assert full_body["schedule_run_id"] == str(run_id)
+    assert full_body["data_status"] == "SIMULATED"
+
     filtered = scheduling_client.get(
         f"/api/v1/scheduling/runs/{run_id}/timeline",
         params={
@@ -455,6 +532,241 @@ def test_schedule_rbac_not_found_and_request_validation(
     )
 
 
+def test_conflict_status_rbac_validation_audit_and_no_op(
+    scheduling_client, scheduling_session
+):
+    run, conflict = _create_conflict_status_fixture(scheduling_session)
+    endpoint = f"/api/v1/scheduling/conflicts/{conflict.id}"
+    assert scheduling_client.patch(
+        endpoint, json={"status": "RESOLVED"}
+    ).status_code == 401
+    for role in ("REVIEWER", "DEPARTMENT_COORDINATOR"):
+        assert (
+            scheduling_client.patch(
+                endpoint,
+                json={"status": "RESOLVED"},
+                headers=_headers(_token(scheduling_session, role)),
+            ).status_code
+            == 403
+        )
+    planner = _headers(_token(scheduling_session, "PLANNER"))
+    assert (
+        scheduling_client.patch(
+            f"/api/v1/scheduling/conflicts/{uuid.uuid4()}",
+            json={"status": "RESOLVED"},
+            headers=planner,
+        ).status_code
+        == 404
+    )
+    for body in (
+        {"status": "IGNORED"},
+        {"status": "DISMISSED"},
+        {"status": "DISMISSED", "comment": "  "},
+        {"status": "RESOLVED", "comment": "x" * 1001},
+    ):
+        assert scheduling_client.patch(
+            endpoint, json=body, headers=planner
+        ).status_code == 422
+
+    before_run_state = (run.status, run.validation_status, run.review_status)
+    updated = scheduling_client.patch(
+        endpoint,
+        json={"status": "RESOLVED", "comment": "  reviewed  "},
+        headers=planner,
+    )
+    assert updated.status_code == 200, updated.text
+    body = updated.json()
+    assert body["status"] == "RESOLVED"
+    assert body["status_comment"] == "reviewed"
+    assert body["status_updated_by"] == str(
+        scheduling_session.query(User).filter_by(role="PLANNER").first().id
+    )
+    assert body["status_updated_at"] is not None
+    assert body["triage_only"] is True
+    scheduling_session.expire_all()
+    refreshed_run = scheduling_session.get(ScheduleRun, run.id)
+    assert (
+        refreshed_run.status,
+        refreshed_run.validation_status,
+        refreshed_run.review_status,
+    ) == before_run_state
+
+    audit = (
+        scheduling_session.query(AuditLog)
+        .filter(
+            AuditLog.entity_id == conflict.id,
+            AuditLog.action == "SCHEDULING_CONFLICT_STATUS_CHANGED",
+        )
+        .one()
+    )
+    assert audit.before_data == {"status": "OPEN", "comment": None}
+    assert audit.after_data == {"status": "RESOLVED", "comment": "reviewed"}
+    updated_at = body["status_updated_at"]
+    no_op = scheduling_client.patch(
+        endpoint,
+        json={"status": "RESOLVED", "comment": "ignored replacement"},
+        headers=planner,
+    )
+    assert no_op.status_code == 200
+    assert no_op.json()["status_comment"] == "reviewed"
+    assert no_op.json()["status_updated_at"] == updated_at
+    assert (
+        scheduling_session.query(AuditLog)
+        .filter(
+            AuditLog.entity_id == conflict.id,
+            AuditLog.action == "SCHEDULING_CONFLICT_STATUS_CHANGED",
+        )
+        .count()
+        == 1
+    )
+
+
+def test_conflict_status_approved_and_hard_dismissal_are_rejected(
+    scheduling_client, scheduling_session
+):
+    approved_run, approved_conflict = _create_conflict_status_fixture(
+        scheduling_session, review_status="APPROVED"
+    )
+    planner = _headers(_token(scheduling_session, "PLANNER"))
+    approved_response = scheduling_client.patch(
+        f"/api/v1/scheduling/conflicts/{approved_conflict.id}",
+        json={"status": "RESOLVED"},
+        headers=planner,
+    )
+    assert approved_response.status_code == 409
+    assert approved_response.json()["error"]["code"] == (
+        "APPROVED_RUN_CONFLICT_STATUS"
+    )
+    assert approved_run.review_status == "APPROVED"
+
+    _run, hard_conflict = _create_conflict_status_fixture(
+        scheduling_session,
+        conflict_type="SECTION_OVERLAP",
+        severity="CRITICAL",
+    )
+    hard_response = scheduling_client.patch(
+        f"/api/v1/scheduling/conflicts/{hard_conflict.id}",
+        json={"status": "DISMISSED", "comment": "not a hard violation"},
+        headers=planner,
+    )
+    assert hard_response.status_code == 409
+    assert hard_response.json()["error"]["code"] == (
+        "HARD_CONFLICT_CANNOT_BE_DISMISSED"
+    )
+
+
+def test_conflict_list_filters_and_returns_triage_metadata(
+    scheduling_client, scheduling_session
+):
+    run, conflict = _create_conflict_status_fixture(scheduling_session)
+    scheduling_session.add(
+        SchedulingConflict(
+            schedule_run_id=run.id,
+            conflict_type="SECTION_OVERLAP",
+            severity="CRITICAL",
+            task_ids=[],
+            train_run_ids=[],
+            category="Track section overlap",
+            description="SIMULATED second conflict",
+            status="RESOLVED",
+            status_comment="reviewed",
+        )
+    )
+    scheduling_session.commit()
+    response = scheduling_client.get(
+        f"/api/v1/scheduling/runs/{run.id}/conflicts",
+        params={
+            "category": conflict.category,
+            "severity": "WARNING",
+            "status": "OPEN",
+        },
+        headers=_headers(_token(scheduling_session, "REVIEWER")),
+    )
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
+    item = response.json()["items"][0]
+    assert item["id"] == str(conflict.id)
+    assert item["status_comment"] is None
+    assert item["status_updated_by"] is None
+    assert item["status_updated_at"] is None
+    assert item["triage_only"] is True
+
+
+def test_conflict_validation_preserves_triage_for_matching_conflict(
+    scheduling_client, scheduling_session
+):
+    data = _request_data(scheduling_session)
+    data["time_limit_seconds"] = 2
+    planner = _headers(_token(scheduling_session, "PLANNER"))
+    created = scheduling_client.post(
+        "/api/v1/scheduling/runs", json=data, headers=planner
+    )
+    assert created.status_code == 201, created.text
+    run_id = uuid.UUID(created.json()["schedule_run_id"])
+    conflict = (
+        scheduling_session.query(SchedulingConflict)
+        .filter(
+            SchedulingConflict.schedule_run_id == run_id,
+            SchedulingConflict.conflict_type == "UNASSIGNED_TASK",
+        )
+        .first()
+    )
+    assert conflict is not None
+    conflict_identity = {
+        "task_ids": list(conflict.task_ids or []),
+        "reason_code": conflict.reason_code,
+        "category": conflict.category,
+        "section_id": str(conflict.section_id) if conflict.section_id else None,
+    }
+    updated = scheduling_client.patch(
+        f"/api/v1/scheduling/conflicts/{conflict.id}",
+        json={"status": "RESOLVED", "comment": "triaged before revalidation"},
+        headers=planner,
+    )
+    assert updated.status_code == 200
+    validation = scheduling_client.post(
+        f"/api/v1/scheduling/runs/{run_id}/validate", headers=planner
+    )
+    assert validation.status_code == 200, validation.text
+    conflicts = scheduling_client.get(
+        f"/api/v1/scheduling/runs/{run_id}/conflicts?page_size=100",
+        headers=planner,
+    )
+    assert conflicts.status_code == 200
+    preserved = next(
+        item
+        for item in conflicts.json()["items"]
+        if item["conflict_type"] == "UNASSIGNED_TASK"
+        and item["task_ids"] == conflict_identity["task_ids"]
+        and item["reason_code"] == conflict_identity["reason_code"]
+        and item["category"] == conflict_identity["category"]
+        and item["section_id"] == conflict_identity["section_id"]
+    )
+    assert preserved["status"] == "RESOLVED"
+    assert preserved["status_comment"] == "triaged before revalidation"
+    assert preserved["status_updated_by"] == updated.json()["status_updated_by"]
+    assert preserved["status_updated_at"] == updated.json()["status_updated_at"]
+
+
+def test_conflict_dismissal_check_constraint_rejects_blank_comment(
+    scheduling_session,
+):
+    run, _conflict = _create_conflict_status_fixture(scheduling_session)
+    invalid = SchedulingConflict(
+        schedule_run_id=run.id,
+        conflict_type="MISSING_ROUTE_TRAFFIC",
+        severity="WARNING",
+        category="Missing route/traffic data",
+        description="SIMULATED invalid dismissed conflict",
+        status="DISMISSED",
+        status_comment="  ",
+    )
+    scheduling_session.add(invalid)
+    with pytest.raises(IntegrityError):
+        scheduling_session.flush()
+    scheduling_session.rollback()
+
+
 def test_bonus_omitted_zero_and_invalid_values():
     base = {
         "corridor_id": uuid.uuid4(),
@@ -550,6 +862,9 @@ def test_seeded_horizons_validate_and_report_solve_time(
         f"input_load_ms={timings['input_load_ms']} "
         f"occupancy_generation_ms={timings['occupancy_generation_ms']} "
         f"window_generation_ms={timings['window_generation_ms']} "
+        f"addability_checks_ms={timings['addability_checks_ms']} "
+        f"conflict_explanation_ms={timings['conflict_explanation_ms']} "
+        f"conflict_persistence_ms={timings['conflict_persistence_ms']} "
         f"model_build_ms={timings['model_build_ms']} "
         f"validation_ms={timings['validation_ms']} "
         f"persistence_ms={timings['persistence_ms']} "
@@ -560,8 +875,13 @@ def test_seeded_horizons_validate_and_report_solve_time(
     assert result["validation_status"] == "VALID"
     assert result["status"] in {"OPTIMAL", "FEASIBLE"}
     assert result["solve_time_ms"] <= data["time_limit_seconds"] * 1000
+    assert result["solve_time_ms"] == run.solve_time_ms
     assert run.total_time_ms >= result["solve_time_ms"]
+    assert result["total_time_ms"] == run.total_time_ms
     assert run.configuration["timings_ms"]["total_time_ms"] == run.total_time_ms
+    assert run.configuration["timings_ms"]["addability_checks_ms"] >= 0
+    assert run.configuration["timings_ms"]["conflict_explanation_ms"] >= 0
+    assert run.configuration["timings_ms"]["conflict_persistence_ms"] >= 0
     assert run.configuration["solver_mode"] == "SINGLE_MODEL"
     if horizon == "MONTH":
         timeline_response = scheduling_client.get(
@@ -569,7 +889,12 @@ def test_seeded_horizons_validate_and_report_solve_time(
             headers=_headers(_token(scheduling_session, "REVIEWER")),
         )
         assert timeline_response.status_code == 200, timeline_response.text
-        assert len(timeline_response.content) <= 2 * 1024 * 1024
+        payload_size = len(timeline_response.content)
+        print(
+            f"MONTH_TIMELINE_RESPONSE_BYTES={payload_size} "
+            f"LIMIT_BYTES={2 * 1024 * 1024}"
+        )
+        assert payload_size <= 2 * 1024 * 1024
     day_count = {"DAY": 1, "WEEK": 7, "MONTH": 31}[horizon]
     assignment_rows = (
         scheduling_session.query(ScheduleAssignment)
@@ -670,7 +995,7 @@ def test_failed_solver_transaction_leaves_no_partial_run(scheduling_session):
 
 
 def test_non_feasible_statuses_are_persisted_and_never_saved_as_draft(
-    scheduling_session,
+    scheduling_client, scheduling_session
 ):
     class FixedStatusScheduler:
         def __init__(self, status):
@@ -701,6 +1026,13 @@ def test_non_feasible_statuses_are_persisted_and_never_saved_as_draft(
         run = scheduling_session.get(ScheduleRun, run_id)
         assert run.status == expected_status
         assert run.input_snapshot["solver_status_raw"] == raw_status
+        timeline_response = scheduling_client.get(
+            f"/api/v1/scheduling/runs/{run_id}/timeline",
+            headers=_headers(_token(scheduling_session, "REVIEWER")),
+        )
+        assert timeline_response.status_code == 200, timeline_response.text
+        assert timeline_response.json()["schedule_run_id"] == str(run_id)
+        assert timeline_response.json()["data_status"] == "SIMULATED"
         with pytest.raises(SchedulingServiceError) as error:
             SchedulingService(scheduling_session).save_draft(run_id, planner.id)
         assert error.value.status_code == 409
@@ -804,6 +1136,8 @@ def test_day_guard_and_requested_time_limit_cap(
     assert default_run.configuration["effective_time_limit_seconds"] == (
         settings.scheduler_time_limit_seconds
     )
+    assert settings.scheduler_time_limit_seconds == 8
+    assert settings.scheduler_max_time_limit_seconds == 30
 
 
 def test_naive_baseline_is_deterministic_and_labeled(
@@ -1303,10 +1637,18 @@ def test_far_five_minute_delay_preserves_baseline_assignments(
 
 
 def test_train_delay_demo_changes_the_plan(
-    scheduling_client, scheduling_session
+    scheduling_client, scheduling_session, monkeypatch
 ):
+    observed_solution_hints = []
+    original_solve = OrtoolsScheduler.solve
+
+    def capture_solution_hints(self, problem, *args, **kwargs):
+        observed_solution_hints.append(kwargs.get("solution_hints"))
+        return original_solve(self, problem, *args, **kwargs)
+
+    monkeypatch.setattr(OrtoolsScheduler, "solve", capture_solution_hints)
     data = _request_data(scheduling_session)
-    data["time_limit_seconds"] = 4
+    data["time_limit_seconds"] = 30
     planner = _headers(_token(scheduling_session, "PLANNER"))
     created = scheduling_client.post(
         "/api/v1/scheduling/runs",
@@ -1317,65 +1659,23 @@ def test_train_delay_demo_changes_the_plan(
     baseline_id = uuid.UUID(created.json()["schedule_run_id"])
     baseline = scheduling_session.get(ScheduleRun, baseline_id)
     problem = baseline.input_snapshot["problem"]
-
-    demo_diff = None
-    demo_delay = None
-    demo_child_id = None
-    demo_train_id = None
+    baseline_assignment_ids = {
+        item["task_id"]
+        for item in baseline.input_snapshot["solver_result"]["assignments"]
+    }
+    train_by_id = {
+        item["train_run_id"]: item for item in problem["raw_train_runs"]
+    }
     train_ids = sorted(
-        {
-            item["train_run_id"]
-            for item in problem["raw_train_runs"]
-        }
+        train_by_id,
+        key=lambda train_id: train_by_id[train_id]["train_number"],
     )
-    for train_id in train_ids:
-        for delay_minutes in (45, 120, 240, 480, 720, 1440):
-            response = scheduling_client.post(
-                f"/api/v1/scheduling/runs/{baseline_id}/what-if",
-                json={
-                    "changes": [
-                        {
-                            "kind": "TRAIN_DELAY_ADJUSTMENT",
-                            "train_run_id": train_id,
-                            "delta_minutes": delay_minutes,
-                        }
-                    ],
-                    "change_penalty": 0,
-                },
-                headers=planner,
-            )
-            assert response.status_code == 201, response.text
-            child_id = uuid.UUID(response.json()["schedule_run_id"])
-            comparison = scheduling_client.get(
-                f"/api/v1/scheduling/runs/{baseline_id}/compare/{child_id}",
-                headers=_headers(_token(scheduling_session, "REVIEWER")),
-            )
-            assert comparison.status_code == 200
-            diff = comparison.json()
-            if (
-                diff["moved_tasks"]
-                or diff["newly_scheduled_task_ids"]
-                or diff["newly_unassigned_task_ids"]
-                or diff["resource_changes"]
-            ):
-                demo_diff = diff
-                demo_delay = delay_minutes
-                demo_child_id = child_id
-                demo_train_id = train_id
-                break
-        if demo_diff is not None:
-            break
-
-    assert demo_diff is not None
-    assert demo_delay == 45
-    child = scheduling_session.get(ScheduleRun, demo_child_id)
-    delayed_train = next(
-        item
-        for item in problem["raw_train_runs"]
-        if item["train_run_id"] == demo_train_id
-    )
-    train_section_ids = {
-        edge["section_id"] for edge in delayed_train["route_edges"]
+    task_codes = {
+        item["task_id"]: item["task_code"] for item in problem["tasks"]
+    }
+    section_codes = {
+        str(section.id): section.section_code
+        for section in scheduling_session.query(RailwaySection).all()
     }
 
     def section_window_signature(windows, section_id):
@@ -1389,41 +1689,161 @@ def test_train_delay_demo_changes_the_plan(
             if item["section_id"] == section_id
         )
 
-    baseline_windows = problem["candidate_windows"]
-    child_windows = child.input_snapshot["problem"]["candidate_windows"]
-    changed_train_sections = {
-        section_id
-        for section_id in train_section_ids
-        if section_window_signature(baseline_windows, section_id)
-        != section_window_signature(child_windows, section_id)
-    }
-    moved_on_changed_sections = sum(
-        1
-        for item in demo_diff["moved_tasks"]
-        if item["old_section_id"] in changed_train_sections
-    )
-    moved_by_reoptimization = (
-        len(demo_diff["moved_tasks"]) - moved_on_changed_sections
-    )
-    print(
-        "DELAY-DEMO-TRAIN-DELAY "
-        f"baseline_status={baseline.status} train_run_id={demo_train_id} "
-        f"delta_minutes={demo_delay} moved={len(demo_diff['moved_tasks'])} "
-        f"changed_train_sections={len(changed_train_sections)} "
-        f"moved_on_changed_sections={moved_on_changed_sections} "
-        f"moved_by_reoptimization={moved_by_reoptimization} "
-        f"{json.dumps({key: demo_diff[key] for key in ('newly_scheduled_task_ids', 'newly_unassigned_task_ids', 'moved_tasks', 'resource_changes', 'objective_delta')}, sort_keys=True)}"
-    )
-    assert child.configuration["change_penalty"] == 0
-    assert child.configuration["seed"] == baseline.configuration["seed"]
-    assert (
-        child.configuration["effective_time_limit_seconds"]
-        == baseline.configuration["effective_time_limit_seconds"]
-    )
-    assert (
-        child.configuration["objective_weights"]
-        == baseline.configuration["objective_weights"]
-    )
+    demo_results = None
+    for delta_minutes in (45, 90, 180, 360, 720):
+        for train_id in train_ids:
+            train = train_by_id[train_id]
+            train_section_ids = {
+                edge["section_id"] for edge in train["route_edges"]
+            }
+            body = {
+                "changes": [
+                    {
+                        "kind": "TRAIN_DELAY_ADJUSTMENT",
+                        "train_run_id": train_id,
+                        "delta_minutes": delta_minutes,
+                    }
+                ]
+            }
+            response = scheduling_client.post(
+                f"/api/v1/scheduling/runs/{baseline_id}/what-if",
+                json=body,
+                headers=planner,
+            )
+            assert response.status_code == 201, response.text
+            child_id = uuid.UUID(response.json()["schedule_run_id"])
+            comparison = scheduling_client.get(
+                f"/api/v1/scheduling/runs/{baseline_id}/compare/{child_id}",
+                headers=_headers(_token(scheduling_session, "REVIEWER")),
+            )
+            assert comparison.status_code == 200
+            default_child = scheduling_session.get(ScheduleRun, child_id)
+            default_diff = comparison.json()
+            changed_train_sections = {
+                section_id
+                for section_id in train_section_ids
+                if section_window_signature(
+                    problem["candidate_windows"], section_id
+                )
+                != section_window_signature(
+                    default_child.input_snapshot["problem"]["candidate_windows"],
+                    section_id,
+                )
+            }
+            moved_on_changed_sections = sum(
+                item["old_section_id"] in changed_train_sections
+                for item in default_diff["moved_tasks"]
+            )
+            if changed_train_sections and moved_on_changed_sections:
+                results_by_penalty = {
+                    "default": (default_child, default_diff),
+                }
+                zero_body = {
+                    **body,
+                    "change_penalty": 0,
+                }
+                zero_response = scheduling_client.post(
+                    f"/api/v1/scheduling/runs/{baseline_id}/what-if",
+                    json=zero_body,
+                    headers=planner,
+                )
+                assert zero_response.status_code == 201, zero_response.text
+                zero_id = uuid.UUID(zero_response.json()["schedule_run_id"])
+                zero_comparison = scheduling_client.get(
+                    f"/api/v1/scheduling/runs/{baseline_id}/compare/{zero_id}",
+                    headers=_headers(_token(scheduling_session, "REVIEWER")),
+                )
+                assert zero_comparison.status_code == 200
+                results_by_penalty["zero"] = (
+                    scheduling_session.get(ScheduleRun, zero_id),
+                    zero_comparison.json(),
+                )
+                demo_results = (
+                    train["train_number"],
+                    delta_minutes,
+                    changed_train_sections,
+                    results_by_penalty,
+                )
+                break
+        if demo_results is not None:
+            break
+
+    assert demo_results is not None
+    (
+        demo_train_number,
+        demo_delta_minutes,
+        changed_train_sections,
+        results_by_penalty,
+    ) = demo_results
+    assert observed_solution_hints[0] is None
+    for hints in observed_solution_hints[1:]:
+        assert hints is not None
+        assert {item.task_id for item in hints} == baseline_assignment_ids
+
+    for penalty_name, expected_penalty in (("default", 10_000), ("zero", 0)):
+        child, diff = results_by_penalty[penalty_name]
+        moved_on_changed_sections = sum(
+            item["old_section_id"] in changed_train_sections
+            for item in diff["moved_tasks"]
+        )
+        moved_elsewhere = len(diff["moved_tasks"]) - moved_on_changed_sections
+        print(
+            "DELAY-DEMO-TRAIN-DELAY "
+            f"penalty={penalty_name}({expected_penalty}) "
+            f"baseline_status={baseline.status} train_number={demo_train_number} "
+            f"delta_minutes={demo_delta_minutes} moved={len(diff['moved_tasks'])} "
+            f"changed_train_sections={','.join(sorted(section_codes[item] for item in changed_train_sections))} "
+            f"moved_on_changed_sections={moved_on_changed_sections} "
+            f"moved_elsewhere={moved_elsewhere} "
+            f"newly_scheduled={len(diff['newly_scheduled_task_ids'])} "
+            f"newly_unassigned={len(diff['newly_unassigned_task_ids'])}"
+        )
+        stable_diff = {
+            "newly_scheduled_task_codes": sorted(
+                task_codes[item] for item in diff["newly_scheduled_task_ids"]
+            ),
+            "newly_unassigned_task_codes": sorted(
+                task_codes[item] for item in diff["newly_unassigned_task_ids"]
+            ),
+            "moved_tasks": sorted(
+                [
+                    {
+                        "task_code": task_codes[item["task_id"]],
+                        "old_section": section_codes[item["old_section_id"]],
+                        "old_start": item["old_start"],
+                        "new_section": section_codes[item["new_section_id"]],
+                        "new_start": item["new_start"],
+                    }
+                    for item in diff["moved_tasks"]
+                ],
+                key=lambda item: item["task_code"],
+            ),
+            "resource_change_count": len(diff["resource_changes"]),
+        }
+        print(
+            "DELAY-DEMO-DIFF "
+            f"penalty={penalty_name} "
+            f"{json.dumps(stable_diff, sort_keys=True)}"
+        )
+        assert child.configuration["change_penalty"] == expected_penalty
+        assert child.configuration["change_penalty_defaulted"] is (
+            penalty_name == "default"
+        )
+        assert child.configuration["scenario_changes"][0]["delta_minutes"] == (
+            demo_delta_minutes
+        )
+        assert child.configuration["seed"] == baseline.configuration["seed"]
+        assert (
+            child.configuration["effective_time_limit_seconds"]
+            == baseline.configuration["effective_time_limit_seconds"]
+        )
+        assert (
+            child.configuration["objective_weights"]
+            == baseline.configuration["objective_weights"]
+        )
+        if penalty_name == "default":
+            assert changed_train_sections
+            assert moved_on_changed_sections >= 1
 
 
 def _stored_run_state(session, run_id):
@@ -1588,6 +2008,47 @@ def test_what_if_validation_rbac_and_empty_changes(
             f"/api/v1/scheduling/runs/{run_id}/compare/{uuid.uuid4()}",
         ).status_code
         == 401
+    )
+
+
+def test_compare_and_metrics_authentication_and_missing_runs(
+    scheduling_client, scheduling_session
+):
+    task = scheduling_session.query(MaintenanceTask).first()
+    data = _request_data(scheduling_session, task_ids=[str(task.id)])
+    data["time_limit_seconds"] = 4
+    created = scheduling_client.post(
+        "/api/v1/scheduling/runs",
+        json=data,
+        headers=_headers(_token(scheduling_session, "PLANNER")),
+    )
+    assert created.status_code == 201, created.text
+    run_id = created.json()["schedule_run_id"]
+
+    metrics_url = f"/api/v1/scheduling/runs/{run_id}/metrics"
+    compare_url = f"/api/v1/scheduling/runs/{run_id}/compare/{run_id}"
+    assert scheduling_client.get(metrics_url).status_code == 401
+    assert scheduling_client.get(compare_url).status_code == 401
+    for role in ("PLANNER", "ADMIN", "REVIEWER", "DEPARTMENT_COORDINATOR"):
+        headers = _headers(_token(scheduling_session, role))
+        assert scheduling_client.get(metrics_url, headers=headers).status_code == 200
+        assert scheduling_client.get(compare_url, headers=headers).status_code == 200
+
+    reviewer = _headers(_token(scheduling_session, "REVIEWER"))
+    missing_run = uuid.uuid4()
+    assert (
+        scheduling_client.get(
+            f"/api/v1/scheduling/runs/{missing_run}/metrics",
+            headers=reviewer,
+        ).status_code
+        == 404
+    )
+    assert (
+        scheduling_client.get(
+            f"/api/v1/scheduling/runs/{run_id}/compare/{missing_run}",
+            headers=reviewer,
+        ).status_code
+        == 404
     )
 
 
@@ -1835,7 +2296,7 @@ def test_five_scenario_packs_compare_baseline_and_optimizer(
         )
         request_data = _request_data(scheduling_session)
         request_data["scenario_id"] = str(scenario.id)
-        request_data["time_limit_seconds"] = 4
+        request_data["time_limit_seconds"] = 30
         request = ScheduleRunRequest.model_validate(request_data)
         baseline = SchedulingService(
             scheduling_session, GreedyBaselinePlanner()

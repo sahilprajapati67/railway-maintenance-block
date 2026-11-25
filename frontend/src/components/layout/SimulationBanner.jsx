@@ -9,13 +9,7 @@ export default function SimulationBanner() {
     <div
       role="banner"
       aria-label="Simulation disclaimer"
-      className="
-        w-full flex items-center justify-center gap-2
-        bg-rs-amber/10 border-b border-rs-amber/30
-        py-1.5 px-4
-        text-rs-amber text-xs font-semibold tracking-widest
-        select-none shrink-0
-      "
+      className="simulation-banner"
     >
       {/* Warning icon — non-colour indicator per accessibility rules */}
       <svg

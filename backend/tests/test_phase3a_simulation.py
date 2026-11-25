@@ -218,10 +218,7 @@ def test_ws_snapshot_schema(simulation_client, planner_token):
 def test_per_tick_compute_time_for_ten_trains(simulation_session):
     engine = SimulationEngine()
     engine.require_scenario(simulation_session)
-    run = simulation_session.query(TrainRun).first()
-    route = run.route
     runs = simulation_session.query(TrainRun).limit(10).all()
-    target = engine.get_state().simulation_time
 
     started = time.perf_counter()
     for _ in range(100):

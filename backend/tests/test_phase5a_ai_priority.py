@@ -2,7 +2,9 @@
 
 import json
 import os
+import uuid
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 from alembic import command
@@ -139,6 +141,70 @@ def test_overdue_cap_impact_and_null_condition_score():
     ]
 
 
+def test_priority_service_ml_reference_is_independently_capped(monkeypatch):
+    from app.services.priority_service import PriorityService
+
+    class Model:
+        classes_ = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+
+        @staticmethod
+        def predict(_frame):
+            return ["CRITICAL"]
+
+        @staticmethod
+        def predict_proba(_frame):
+            return [[0.0, 0.006930693069306931, 0.0, 0.9930693069306931]]
+
+    task = SimpleNamespace(
+        section_id=uuid.uuid4(),
+        severity="CRITICAL",
+        urgency="IMMEDIATE",
+        due_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        estimated_duration_minutes=120,
+        asset=SimpleNamespace(criticality="CRITICAL", condition_score=30.0),
+    )
+    service = PriorityService(SimpleNamespace(scalar=lambda _query: 4))
+    as_of = datetime(2026, 1, 10, tzinfo=timezone.utc)
+    caps = {
+        "severity": 30,
+        "asset_criticality": 25,
+        "urgency": 20,
+        "overdue": 15,
+        "impact": 10,
+        "condition_score": 0,
+    }
+
+    monkeypatch.setattr(service, "_valid_artifact", lambda: (None, None))
+    rule_result = service.score(task, as_of)
+    rule_factors = rule_result["explanation"]
+    assert rule_result["model_type"] == "RULE_BASED"
+    assert round(sum(item["contribution"] for item in rule_factors), 2) == (
+        rule_result["score"]
+    )
+    assert all(item["contribution"] <= caps[item["factor"]] for item in rule_factors)
+    assert all(item["factor"] != "synthetic_disclosure" for item in rule_factors)
+
+    monkeypatch.setattr(
+        service,
+        "_valid_artifact",
+        lambda: (Model(), {"model_version": "test-ml-model"}),
+    )
+    ml_result = service.score(task, as_of)
+    factors = ml_result["rule_reference"]["factors"]
+    assert ml_result["model_type"] == "ML"
+    assert ml_result["score"] == pytest.approx(87.15)
+    assert ml_result["priority_band"] == "CRITICAL"
+    assert ml_result["explanation"] == []
+    assert ml_result["rule_reference"]["score"] == rule_result["score"]
+    assert ml_result["rule_reference"]["priority_band"] == rule_result["priority_band"]
+    assert round(sum(item["contribution"] for item in factors), 2) == (
+        ml_result["rule_reference"]["score"]
+    )
+    assert all(item["contribution"] <= caps[item["factor"]] for item in factors)
+    assert all(item["factor"] != "synthetic_disclosure" for item in factors)
+    assert len(ml_result["notices"]) == 1
+
+
 def test_determinism_and_db_impact_derivation(priority_session):
     as_of = datetime(2026, 1, 10, tzinfo=timezone.utc)
     task = priority_session.query(MaintenanceTask).first()
@@ -205,6 +271,101 @@ def test_model_metadata_and_training_smoke(tmp_path):
     assert "per_class_recall" in metadata
     assert "confusion_matrix" in metadata
     assert metadata["artifact_checksum"]
+
+
+def test_priority_explanations_keep_rule_and_ml_scores_separate(
+    priority_client, priority_session, monkeypatch
+):
+    from app.services.priority_service import PriorityService
+
+    class Model:
+        classes_ = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+
+        @staticmethod
+        def predict(_frame):
+            return ["CRITICAL"]
+
+        @staticmethod
+        def predict_proba(_frame):
+            return [[0.0, 0.006930693069306931, 0.0, 0.9930693069306931]]
+
+    task = priority_session.query(MaintenanceTask).first()
+    planner = token_for(priority_session, "planner@railsync.demo")
+    service = PriorityService(priority_session)
+    caps = {
+        "severity": 30,
+        "asset_criticality": 25,
+        "urgency": 20,
+        "overdue": 15,
+        "impact": 10,
+        "condition_score": 0,
+    }
+
+    monkeypatch.setattr(service, "_valid_artifact", lambda: (None, None))
+    rule_result = service.score(task, datetime(2026, 1, 10, tzinfo=timezone.utc))
+    rule_factors = rule_result["explanation"]
+    assert rule_result["model_type"] == "RULE_BASED"
+    assert round(sum(item["contribution"] for item in rule_factors), 2) == rule_result["score"]
+    assert all(
+        0 <= item["contribution"] <= caps[item["factor"]]
+        for item in rule_factors
+    )
+    assert all(item["factor"] != "synthetic_disclosure" for item in rule_factors)
+    assert rule_result["rule_reference"] is None
+    assert rule_result["notices"] == []
+
+    monkeypatch.setattr(
+        service,
+        "_valid_artifact",
+        lambda: (Model(), {"model_version": "test-ml-model"}),
+    )
+    ml_result = service.score(task, datetime(2026, 1, 10, tzinfo=timezone.utc))
+    reference = ml_result["rule_reference"]
+    factors = reference["factors"]
+    assert ml_result["model_type"] == "ML"
+    assert ml_result["score"] == pytest.approx(87.15)
+    assert ml_result["priority_band"] == "CRITICAL"
+    assert ml_result["explanation"] == []
+    assert reference["label"] == "Rule-based reference score"
+    assert reference["score"] == rule_result["score"]
+    assert round(sum(item["contribution"] for item in factors), 2) == reference["score"]
+    assert all(
+        0 <= item["contribution"] <= caps[item["factor"]]
+        for item in factors
+    )
+    assert all(item["factor"] != "synthetic_disclosure" for item in factors)
+    assert ml_result["notices"] == [
+        "Synthetic-label experimental model; results are not more accurate than rules."
+    ]
+
+    monkeypatch.setattr(
+        PriorityService,
+        "_valid_artifact",
+        lambda _self: (Model(), {"model_version": "test-ml-model"}),
+    )
+    response = priority_client.post(
+        "/api/v1/ai/prioritisation/run",
+        json={
+            "task_ids": [str(task.id)],
+            "as_of": "2026-01-10T00:00:00Z",
+        },
+        headers=headers(planner),
+    )
+    assert response.status_code == 200, response.text
+    item = response.json()[0]
+    assert item["score"] == pytest.approx(87.15)
+    assert item["priority_band"] == "CRITICAL"
+    assert item["model_type"] == "ML"
+    assert item["explanation"] == []
+    assert item["rule_reference"]["score"] == reference["score"]
+    assert item["notices"] == ml_result["notices"]
+    latest = priority_client.get(
+        f"/api/v1/ai/prioritisation/tasks/{task.id}",
+        headers=headers(planner),
+    )
+    assert latest.status_code == 200
+    assert latest.json()["explanation"] == []
+    assert latest.json()["rule_reference"]["factors"] == factors
 
 
 def test_run_results_rbac_and_latest(priority_client, priority_session):

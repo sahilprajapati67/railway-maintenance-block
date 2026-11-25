@@ -28,7 +28,7 @@ const taskResult = {
   department_id: 'dept-eng',
   department_code: 'ENG',
   department_name: 'Engineering',
-  score: 86.5,
+  score: 87.15,
   priority_band: 'CRITICAL',
   model_type: 'ML',
   model_version: 'priority-synthetic-v1-4242',
@@ -38,9 +38,15 @@ const taskResult = {
     null_substituted: true,
     condition_score: 50,
   },
-  explanation: factors,
+  explanation: [],
+  rule_reference: {
+    label: 'Rule-based reference score',
+    score: 86.5,
+    priority_band: 'CRITICAL',
+    factors,
+  },
+  notices: ['Synthetic-label experimental model; results are not more accurate than rules.'],
   as_of: '2026-01-10T00:00:00+00:00',
-  synthetic_disclosure: 'synthetic labels',
   data_status: 'SIMULATED',
 }
 
@@ -111,15 +117,25 @@ describe('AI Prioritisation page', () => {
     await user.click(await screen.findByRole('button', { name: /TSK-2026-104/i }))
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
-    expect(screen.getByRole('img', {
-      name: /Factor contribution chart: severity 30 points, asset_criticality 25 points/,
-    })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'ML result' })).toBeInTheDocument()
+    expect(screen.getByText('CRITICAL · 87.15 / 100')).toBeInTheDocument()
+    expect(screen.getByText('Rule-based reference score: 86.50 / 100 · CRITICAL')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Rule-based reference breakdown' })).toBeInTheDocument()
+    const breakdown = screen.getByRole('img', {
+      name: /Rule-based reference breakdown: Severity 30 points, Asset criticality 25 points/,
+    })
+    expect(breakdown).toBeInTheDocument()
+    expect(breakdown.getAttribute('aria-label')).not.toContain('synthetic_disclosure')
+    expect(breakdown.getAttribute('aria-label')).not.toContain('Synthetic-label')
     expect(screen.getByText('30.00 points')).toBeInTheDocument()
+    expect(screen.getByText('Synthetic-label experimental model; results are not more accurate than rules.')).toBeInTheDocument()
+    expect(screen.queryByText('synthetic_disclosure')).not.toBeInTheDocument()
+    expect(screen.queryByText(/synthetic labels 0.00 points/i)).not.toBeInTheDocument()
     expect(screen.getByText('4 train run(s): DERIVED operational impact HIGH')).toBeInTheDocument()
     expect(screen.getByText('DERIVED · HIGH')).toBeInTheDocument()
     expect(screen.getByText('NULL treated as 50')).toBeInTheDocument()
     expect(screen.getByText('2026-01-10T00:00:00+00:00')).toBeInTheDocument()
-    expect(screen.getByText('Trained on synthetic labels — not real-world performance.')).toBeInTheDocument()
+    expect(screen.getByText(taskResult.notices[0])).toBeInTheDocument()
     expect(screen.getByText('Planning aid only — not a safety assessment.')).toBeInTheDocument()
   })
 
@@ -142,7 +158,9 @@ describe('AI Prioritisation page', () => {
           ...taskResult,
           model_type: 'RULE_BASED',
           model_version: 'priority-rules-v1',
-          synthetic_disclosure: null,
+          explanation: factors,
+          rule_reference: null,
+          notices: [],
         }
       }
       return defaultResponse(path)

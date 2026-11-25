@@ -2,7 +2,6 @@
 
 from typing import Mapping
 
-
 RULE_WEIGHTS = {
     "severity": 30,
     "asset_criticality": 25,

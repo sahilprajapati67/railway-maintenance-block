@@ -34,7 +34,7 @@ import json
 import math
 import os
 import uuid
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -59,10 +59,11 @@ from app.models.entities import (
     RailwaySection,
     Route,
     RouteEdge,
+    SimulationScenario,
     Station,
     User,
 )
-from scripts.seed_demo import seed_database
+from scripts.seed_demo import DEMO_PASSWORD, seed_database
 
 
 @pytest.fixture(scope="module")
@@ -206,7 +207,7 @@ def test_negative_or_zero_duration_rejected(db_session):
 def test_auth_login_success(client):
     res = client.post(
         "/api/v1/auth/login",
-        data={"username": "planner@railsync.demo", "password": "railsync_demo_2026"},
+        data={"username": "planner@railsync.demo", "password": DEMO_PASSWORD},
     )
     assert res.status_code == 200
     data = res.json()
@@ -502,7 +503,14 @@ def test_simulated_connectors(db_session):
 
     # Timetable
     timetable = SimulatedTimetableAdapter(db=db_session)
-    runs = timetable.fetch_timetable(corridor_id, date.today())
+    active_scenario = (
+        db_session.query(SimulationScenario)
+        .filter(SimulationScenario.is_active.is_(True))
+        .one()
+    )
+    runs = timetable.fetch_timetable(
+        corridor_id, active_scenario.simulation_start_at.date()
+    )
     assert len(runs) > 0
     for r in runs:
         assert r.data_source_type == "SIMULATED"

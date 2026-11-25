@@ -19,12 +19,15 @@ from app.models.entities import (
     Route,
     RouteEdge,
     SimulationScenario,
+    Train,
     TrainRun,
 )
 from app.scheduling.candidate_window_service import generate_candidate_windows
 from app.scheduling.resource_availability_service import build_availability_map
 from app.scheduling.traffic_occupancy_service import build_occupancy_intervals
 from app.scheduling.types import (
+    DEFAULT_MIN_WINDOW_MINUTES,
+    DEFAULT_SAFETY_BUFFER_MINUTES,
     ResourceAvailabilityInput,
     ResourceInput,
     RouteEdgeInput,
@@ -43,8 +46,8 @@ def load_scheduling_problem(
     planning_end_at: datetime,
     *,
     as_of: datetime | None = None,
-    safety_buffer_minutes: int = 5,
-    min_window_minutes: int = 30,
+    safety_buffer_minutes: int = DEFAULT_SAFETY_BUFFER_MINUTES,
+    min_window_minutes: int = DEFAULT_MIN_WINDOW_MINUTES,
     compatible_department_pairs: frozenset[tuple[str, str]] | None = None,
     scenario_name: str | None = None,
     repeat_daily_schedule: bool = False,
@@ -90,18 +93,28 @@ def load_scheduling_problem(
         raise ValueError("Scenario travel_time_multiplier must be positive")
 
     sections = (
-        db.query(RailwaySection).filter(RailwaySection.corridor_id == corridor_id).all()
+        db.query(RailwaySection)
+        .filter(RailwaySection.corridor_id == corridor_id)
+        .order_by(RailwaySection.section_code)
+        .all()
     )
     section_ids = {str(section.id) for section in sections}
-    routes = db.query(Route).filter(Route.corridor_id == corridor_id).all()
+    section_codes_by_id = {str(section.id): section.section_code for section in sections}
+    routes = (
+        db.query(Route)
+        .filter(Route.corridor_id == corridor_id)
+        .order_by(Route.code)
+        .all()
+    )
     route_ids = [route.id for route in routes]
     route_edges = (
         db.query(RouteEdge)
+        .join(Route, Route.id == RouteEdge.route_id)
         .filter(
             RouteEdge.route_id.in_(route_ids),
             RouteEdge.section_id.is_not(None),
         )
-        .order_by(RouteEdge.route_id, RouteEdge.sequence_no)
+        .order_by(Route.code, RouteEdge.sequence_no)
         .all()
         if route_ids
         else []
@@ -117,10 +130,18 @@ def load_scheduling_problem(
 
     run_rows = (
         db.query(TrainRun)
+        .join(Train, Train.id == TrainRun.train_id)
+        .join(Route, Route.id == TrainRun.route_id)
         .filter(
             TrainRun.route_id.in_(route_ids),
             TrainRun.status != "CANCELLED",
             TrainRun.scheduled_start_at <= planning_end_at,
+        )
+        .order_by(
+            TrainRun.scheduled_start_at,
+            Train.train_number,
+            Route.code,
+            TrainRun.service_date,
         )
         .all()
         if route_ids
@@ -190,6 +211,21 @@ def load_scheduling_problem(
         planning_end_at,
         safety_buffer_minutes,
     )
+    train_numbers_by_run_id = {
+        item.train_run_id: item.train_number or ""
+        for item in train_runs
+    }
+    occupancies = tuple(
+        sorted(
+            occupancies,
+            key=lambda item: (
+                section_codes_by_id[item.section_id],
+                item.starts_at,
+                item.ends_at,
+                train_numbers_by_run_id.get(item.train_run_id, ""),
+            ),
+        )
+    )
     raw_train_runs = tuple(train_runs)
     if timings_ms is not None:
         timings_ms["occupancy_generation_ms"] = round(
@@ -203,6 +239,16 @@ def load_scheduling_problem(
         occupancies,
         safety_buffer_minutes,
         min_window_minutes,
+    )
+    candidate_windows = tuple(
+        sorted(
+            candidate_windows,
+            key=lambda item: (
+                section_codes_by_id[item.section_id],
+                item.starts_at,
+                item.ends_at,
+            ),
+        )
     )
     if timings_ms is not None:
         timings_ms["window_generation_ms"] = round(
@@ -284,7 +330,7 @@ def load_scheduling_problem(
         for task in task_rows
     )
 
-    resource_rows = db.query(Resource).all()
+    resource_rows = db.query(Resource).order_by(Resource.resource_code).all()
     resource_codes = {resource.resource_code for resource in resource_rows}
     unknown_resource_codes = set(unavailable_resource_codes) - resource_codes
     if unknown_resource_codes:
@@ -309,7 +355,14 @@ def load_scheduling_problem(
     resource_ids = [resource.id for resource in resource_rows]
     availability_rows = (
         db.query(ResourceAvailability)
+        .join(Resource, Resource.id == ResourceAvailability.resource_id)
         .filter(ResourceAvailability.resource_id.in_(resource_ids))
+        .order_by(
+            Resource.resource_code,
+            ResourceAvailability.available_from,
+            ResourceAvailability.available_to,
+            ResourceAvailability.availability_status,
+        )
         .all()
         if resource_ids
         else []
@@ -350,14 +403,28 @@ def load_scheduling_problem(
         planning_start_at,
         planning_end_at,
     )
+    resource_codes_by_id = {
+        str(resource.id): resource.resource_code for resource in resource_rows
+    }
     normalized_availability = tuple(
-        interval for intervals in availability_map.values() for interval in intervals
+        sorted(
+            (
+                interval
+                for intervals in availability_map.values()
+                for interval in intervals
+            ),
+            key=lambda item: (
+                resource_codes_by_id[item.resource_id],
+                item.starts_at,
+                item.ends_at,
+            ),
+        )
     )
 
     if compatible_department_pairs is None:
         department_ids_by_code = {
             department.code: str(department.id)
-            for department in db.query(Department).all()
+            for department in db.query(Department).order_by(Department.code).all()
         }
         configured_pairs = scenario_config.get("compatible_department_pairs", [])
         if not isinstance(configured_pairs, list):

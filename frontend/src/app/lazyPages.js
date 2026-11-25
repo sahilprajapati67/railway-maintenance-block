@@ -1,0 +1,17 @@
+import { lazy } from 'react'
+
+export const Shell = lazy(() => import('../components/layout/Shell.jsx'))
+export const DashboardPage = lazy(() => import('../features/dashboard/DashboardPage.jsx'))
+export const LiveOperationsPage = lazy(() => import('../features/map/LiveOperationsPage.jsx'))
+export const MaintenancePage = lazy(() => import('../features/maintenance/MaintenancePage.jsx'))
+export const PrioritisationPage = lazy(() => import('../features/prioritisation/PrioritisationPage.jsx'))
+export const SchedulingPage = lazy(() => import('../features/scheduling/SchedulingPage.jsx'))
+export const ConflictsPage = lazy(() => import('../features/conflicts/ConflictsPage.jsx'))
+export const ApprovalsPage = lazy(() => import('../features/approvals/ApprovalsPage.jsx'))
+export const ReportsPage = lazy(() => import('../features/reports/ReportsPage.jsx'))
+export const DataSimulationPage = lazy(() => import('../features/data-simulation/DataSimulationPage.jsx'))
+export const SettingsPage = lazy(() => import('../features/settings/SettingsPage.jsx'))
+export const LoginPage = lazy(() => import('../features/auth/LoginPage.jsx'))
+export const LandingPage = lazy(() => import('../features/landing/LandingPage.jsx'))
+export const DemoPage = lazy(() => import('../features/demo/DemoPage.jsx'))
+export const ProtectedRoute = lazy(() => import('../features/auth/ProtectedRoute.jsx'))
