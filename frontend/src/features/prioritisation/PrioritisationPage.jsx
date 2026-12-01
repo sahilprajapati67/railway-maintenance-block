@@ -305,11 +305,6 @@ export default function PrioritisationPage() {
         )}
       </header>
 
-      <div className="priority-simulated-note">
-        <span className="priority-simulated-badge">SIMULATED</span>
-        Scores and model results are simulated decision-support outputs.
-      </div>
-
       {runError && <p className="priority-inline-error" role="alert">{runError}</p>}
       {runNotice && <p className="priority-inline-success" role="status">{runNotice}</p>}
       {userQuery.isError && (

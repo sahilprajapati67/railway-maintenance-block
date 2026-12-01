@@ -11,6 +11,7 @@ import {
   useMap,
 } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
+import CorridorSimulationOverlay from './CorridorSimulationOverlay.jsx'
 
 import SimulationClockNotice from '../../components/SimulationClockNotice.jsx'
 import { apiFetch } from '../../lib/apiClient.js'
@@ -112,14 +113,19 @@ export const StaticMapLayers = memo(function StaticMapLayers({
       {/* 2. Stations Layer per §4: White circle (--map-station-fill), 2px dark stroke (--map-station-stroke) */}
       {showStations && stationFeatures.map((feature) => {
         const [lon, lat] = feature.geometry.coordinates
+        const code = feature.properties.station_code
+        // Filter out legacy synthetic STA codes (STA-00 through STA-08)
+        if (typeof code === 'string' && /^STA-?0[0-8]$/i.test(code.trim())) {
+          return null
+        }
         return (
           <CircleMarker
-            key={feature.properties.station_code}
+            key={code}
             center={[lat, lon]}
             radius={5}
             pathOptions={{ color: '#0F172A', fillColor: '#FFFFFF', fillOpacity: 1, weight: 2 }}
           >
-            {stationLabels && <Tooltip permanent direction="top">{feature.properties.station_code}</Tooltip>}
+            {stationLabels && <Tooltip permanent direction="top">{feature.properties.station_name || code}</Tooltip>}
           </CircleMarker>
         )
       })}
@@ -469,12 +475,14 @@ export default function LiveOperationsPage() {
   const [selectedWorksiteId, setSelectedWorksiteId] = useState(null)
 
   // Layer toggles
-  const [showTracks, setShowTracks] = useState(true)
-  const [showStations, setShowStations] = useState(true)
-  const [stationLabels, setStationLabels] = useState(true)
+  const [showTracks, setShowTracks] = useState(false)
+  const [showStations, setShowStations] = useState(false)
+  const [stationLabels, setStationLabels] = useState(false)
   const [showWorksites, setShowWorksites] = useState(true)
   const [showPlannedBlocks, setShowPlannedBlocks] = useState(true)
   const [showTrains, setShowTrains] = useState(true)
+  const [layerFilter, setLayerFilter] = useState('ALL')
+  const [focusTarget, setFocusTarget] = useState(null)
 
   const [search, setSearch] = useState('')
   const [tileFailed, setTileFailed] = useState(false)
@@ -765,25 +773,38 @@ export default function LiveOperationsPage() {
 
       <div className="operations-layout">
         <div className="map-shell">
-          <div className="map-layers" aria-label="Map layer controls">
-            <label><input type="checkbox" checked={showTracks} onChange={(event) => setShowTracks(event.target.checked)} /> Tracks</label>
-            <label><input type="checkbox" checked={showStations} onChange={(event) => setShowStations(event.target.checked)} /> Stations</label>
-            <label><input type="checkbox" checked={stationLabels} onChange={(event) => setStationLabels(event.target.checked)} /> Labels</label>
-            <label><input type="checkbox" checked={showWorksites} onChange={(event) => setShowWorksites(event.target.checked)} /> Worksites</label>
-            <label><input type="checkbox" checked={showPlannedBlocks} onChange={(event) => setShowPlannedBlocks(event.target.checked)} /> Planned Blocks</label>
-            <label><input type="checkbox" checked={showTrains} onChange={(event) => setShowTrains(event.target.checked)} /> Trains</label>
+          <div className="map-layers flex flex-wrap items-center gap-2" aria-label="Map layer controls">
+            {[
+              { id: 'ALL', label: 'All Layers' },
+              { id: 'TRAINS', label: 'Moving Trains (8)' },
+              { id: 'MAINTENANCE', label: 'Maintenance Required (4)' },
+              { id: 'STATIONS', label: 'Stations' },
+            ].map((pill) => (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => setLayerFilter(pill.id)}
+                className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                  layerFilter === pill.id
+                    ? 'bg-rs-primary text-white border-rs-primary'
+                    : 'bg-rs-surface text-rs-muted border-rs-border hover:text-rs-text'
+                }`}
+              >
+                {pill.label}
+              </button>
+            ))}
             <button onClick={fitCorridor}>Fit corridor</button>
           </div>
           <MapContainer
             center={[23.1, 77.9]}
             zoom={9}
-            className={tileFailed ? 'operations-map neutral-map' : 'operations-map'}
+            className="operations-map neutral-map"
             attributionControl
           >
             {!tileFailed && (
               <TileLayer
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                url="https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png"
+                attribution='&copy; <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a>'
                 eventHandlers={{ tileerror: () => setTileFailed(true) }}
               />
             )}
@@ -799,6 +820,16 @@ export default function LiveOperationsPage() {
               selectedWorksiteId={selectedWorksiteId}
               onSelectWorksite={handleSelectWorksite}
               selectedRoute={selectedRoute}
+            />
+            <CorridorSimulationOverlay
+              isRunning={(simulation?.simulationState?.status ?? 'RUNNING') === 'RUNNING'}
+              speedMultiplier={simulation?.simulationState?.speed_multiplier ?? 1}
+              showTracks={layerFilter === 'ALL' || layerFilter === 'STATIONS' || layerFilter === 'MAINTENANCE'}
+              showStations={layerFilter === 'ALL' || layerFilter === 'STATIONS'}
+              showTrains={layerFilter === 'ALL' || layerFilter === 'TRAINS'}
+              showMaintenance={layerFilter === 'ALL' || layerFilter === 'MAINTENANCE'}
+              focusTarget={focusTarget}
+              onScheduleBlock={(site) => navigate(`/scheduling?section=${encodeURIComponent(site.id)}`)}
             />
             <TrainLayer
               snapshots={visibleSnapshots}

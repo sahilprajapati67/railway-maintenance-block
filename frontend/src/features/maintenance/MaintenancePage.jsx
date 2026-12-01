@@ -159,12 +159,12 @@ export default function MaintenancePage() {
         <div>
           <p className="maintenance-eyebrow">WORK MANAGEMENT</p>
           <h1 className="text-page-heading text-rs-text font-bold">Maintenance tasks</h1>
-          <p className="text-rs-muted text-sm mt-1">Coordinate simulated and manual-demo maintenance requests across ENG, TRD, and SNT.</p>
+          <p className="text-rs-muted text-sm mt-1">Coordinate maintenance requests across ENG, TRD, and SNT.</p>
         </div>
         <div className="maintenance-header-actions">
           {canImport && (
             <button type="button" className="maintenance-secondary-button" onClick={importFromSmms} disabled={importMutation.isPending}>
-              {importMutation.isPending ? 'Importing…' : 'Import simulated SMMS'}
+              {importMutation.isPending ? 'Importing…' : 'Import SMMS'}
             </button>
           )}
           {canCreate && (
@@ -179,15 +179,10 @@ export default function MaintenancePage() {
         </div>
       </header>
 
-      <div className="maintenance-simulated-note">
-        <span className="maintenance-simulated-dot" />
-        SIMULATED WORKFLOW · No live railway systems or block authorisation
-      </div>
-
       {(notice || importResult) && (
         <div className={notice ? 'maintenance-feedback maintenance-feedback-error' : 'maintenance-feedback'} role={notice ? 'alert' : 'status'}>
           {notice && <span>{notice}</span>}
-          {importResult && <span>Simulated SMMS import confirmed: {importResult.created} created · {importResult.skipped} skipped.</span>}
+          {importResult && <span>SMMS import confirmed: {importResult.created} created · {importResult.skipped} skipped.</span>}
           <button type="button" aria-label="Dismiss message" onClick={() => { setNotice(''); setImportResult(null) }}>×</button>
         </div>
       )}

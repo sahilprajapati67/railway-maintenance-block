@@ -12,6 +12,7 @@ from app.models.entities import (
     Corridor,
     MaintenanceBlock,
     MaintenanceTask,
+    PriorityResult,
     RailwaySection,
     Route,
     ScheduleAssignment,
@@ -121,6 +122,21 @@ def derive_corridor_status(
         )
 
         section_map = {s.id: s for s in sections}
+        task_ids = [assign.task_id for assign in assignments if assign.task_id]
+        priority_rows = (
+            db.execute(
+                select(PriorityResult)
+                .where(PriorityResult.task_id.in_(task_ids))
+                .order_by(PriorityResult.created_at.desc(), PriorityResult.id.desc())
+            )
+            .scalars()
+            .all()
+            if task_ids
+            else []
+        )
+        latest_priority: dict[uuid.UUID, PriorityResult] = {}
+        for priority in priority_rows:
+            latest_priority.setdefault(priority.task_id, priority)
 
         for assign in assignments:
             block: MaintenanceBlock = assign.block
@@ -139,6 +155,21 @@ def derive_corridor_status(
 
             coords = _section_midpoint(sec.geometry)
             dept_code = task.department.code if task.department else "ENG"
+            priority = latest_priority.get(task.id)
+            if priority is not None:
+                priority_band = priority.priority_band
+                priority_score = float(priority.score)
+            else:
+                severity_fallback = {
+                    "LOW": ("LOW", 25.0),
+                    "MEDIUM": ("MEDIUM", 50.0),
+                    "HIGH": ("HIGH", 75.0),
+                    "CRITICAL": ("CRITICAL", 90.0),
+                }
+                priority_band, priority_score = severity_fallback.get(
+                    task.severity,
+                    ("MEDIUM", 50.0),
+                )
             worksites.append(
                 WorksiteMarkerResponse(
                     task_id=task.id,
@@ -149,8 +180,8 @@ def derive_corridor_status(
                     asset_id=task.asset_id,
                     asset_name=task.asset.name if task.asset else None,
                     department_code=dept_code,
-                    priority_band=task.priority_band or "MEDIUM",
-                    priority_score=task.priority_score or 50,
+                    priority_band=priority_band,
+                    priority_score=priority_score,
                     block_id=block.id,
                     window_starts_at=block.starts_at,
                     window_ends_at=block.ends_at,

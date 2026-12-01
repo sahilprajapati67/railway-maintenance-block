@@ -48,14 +48,19 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen flex flex-col md:flex-row bg-rs-bg">
+    <main
+      className="min-h-screen flex flex-col md:flex-row bg-rs-bg bg-cover bg-center bg-fixed"
+      style={{ backgroundImage: "url('/images/network-bg.jpg')" }}
+    >
       {/* Brand panel on the left (dark blue hero gradient per §3 & §6) */}
-      <div className="w-full md:w-5/12 bg-gradient-to-br from-rs-hero-from to-rs-hero-to text-white p-8 md:p-12 flex flex-col justify-between">
+      <div className="w-full md:w-5/12 bg-gradient-to-br from-rs-hero-from/85 to-rs-hero-to/85 backdrop-blur-sm text-white p-8 md:p-12 flex flex-col justify-between">
         <div>
           <div className="flex items-center gap-3">
-            <span className="w-8 h-8 rounded-lg bg-rs-primary flex items-center justify-center font-bold text-white shadow-sm">
-              RS
-            </span>
+            <img
+              src="/images/logo.png"
+              alt="RailSync"
+              className="h-9 w-auto rounded-lg object-contain"
+            />
             <span className="text-xl font-bold tracking-tight">RailSync</span>
           </div>
           <div className="mt-12 md:mt-24">
@@ -138,7 +143,7 @@ export default function LoginPage() {
 
             <button
               disabled={loading}
-              className="w-full rounded-lg bg-rs-primary hover:bg-rs-primary-hover text-white font-medium py-2.5 px-4 text-sm transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-rs-focus focus:ring-offset-2"
+              className="w-full rounded-lg bg-[#1E4FD8] hover:bg-[#1A44B8] text-white font-semibold py-2.5 px-4 text-sm transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#1E4FD8] focus:ring-offset-2"
               type="submit"
             >
               {loading ? 'Signing in...' : 'Sign in'}

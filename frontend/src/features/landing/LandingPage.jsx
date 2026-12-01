@@ -9,9 +9,11 @@ export default function LandingPage() {
       {/* Header per §6 */}
       <header className="h-16 bg-rs-surface border-b border-rs-border px-6 flex items-center justify-between sticky top-0 z-40">
         <div className="flex items-center gap-3">
-          <span className="w-8 h-8 rounded-lg bg-rs-primary flex items-center justify-center font-bold text-white shadow-sm">
-            RS
-          </span>
+          <img
+            src="/images/logo.jpg"
+            alt="RailSync"
+            className="h-9 w-auto rounded-lg object-contain shadow-sm"
+          />
           <span className="text-xl font-bold tracking-tight text-rs-text">RailSync</span>
         </div>
         <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-rs-muted" aria-label="Main navigation">
@@ -39,22 +41,27 @@ export default function LandingPage() {
       {/* Hero Section per §6 */}
       <section
         id="home"
-        className="bg-gradient-to-br from-rs-hero-from to-rs-hero-to text-white py-20 px-6 lg:px-12 flex flex-col lg:flex-row items-center justify-between gap-12"
+        className="relative overflow-hidden bg-[#191E24] text-white py-20 px-6 lg:px-12 flex flex-col lg:flex-row items-center justify-between gap-12"
       >
-        <div className="max-w-2xl">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-cover bg-center rotate-180 pointer-events-none"
+          style={{ backgroundImage: "url('/images/network-bg.jpg')" }}
+        />
+        <div className="relative z-10 max-w-2xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-xs font-semibold text-rs-hero-accent mb-6">
             <span>PROTOTYPE DECISION SUPPORT</span>
           </div>
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">
             Smarter Railways. On Time Always.
           </h1>
-          <p className="mt-5 text-lg text-slate-200 leading-relaxed">
+          <p className="mt-5 text-lg text-white leading-relaxed">
             AI-assisted railway maintenance planning and block scheduling (decision support)
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
             <Link
               to="/login"
-              className="rounded-lg bg-white text-rs-primary hover:bg-slate-100 font-semibold px-6 py-3 text-base shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-rs-hero-to"
+              className="rounded-lg bg-black text-rs-primary hover:bg-slate-100 font-semibold px-6 py-3 text-base shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-rs-hero-to"
             >
               Get Started
             </Link>
@@ -71,10 +78,10 @@ export default function LandingPage() {
         </div>
 
         {/* Hero image with inline SVG fallback */}
-        <div className="w-full max-w-lg rounded-2xl overflow-hidden border border-white/20 shadow-2xl bg-slate-900/40 p-2 flex items-center justify-center">
+        <div className="relative z-10 w-full max-w-lg rounded-2xl overflow-hidden border border-white/20 shadow-2xl bg-slate-900/40 p-2 flex items-center justify-center">
           {!imageError ? (
             <img
-              src="/images/hero-train.webp"
+              src="/images/hero-train.jpg"
               alt="RailSync simulated railway network visualization"
               className="w-full h-auto rounded-xl object-cover max-h-80"
               onError={() => setImageError(true)}

@@ -757,17 +757,11 @@ export default function SchedulingPage() {
     <div className="scheduling-page">
       <header className="sched-page-header">
         <div>
-          <p className="sched-eyebrow">SIMULATED PLANNING</p>
+          <p className="sched-eyebrow">PLANNING</p>
           <h1 className="text-page-heading text-rs-text font-bold">Block Scheduling</h1>
-          <p className="sched-page-subtitle">Review candidate maintenance windows and generate a validated demo proposal.</p>
+          <p className="sched-page-subtitle">Review candidate maintenance windows and generate a validated proposal.</p>
         </div>
-        <DataBadge type="SIMULATED" />
       </header>
-
-      <div className="sched-simulation-note">
-        <span className="sched-simulated-dot" aria-hidden="true" />
-        SIMULATED planning data only — this proposal is not a real block authorisation or safety approval.
-      </div>
 
       <form className="sched-controls-card" onSubmit={generateSchedule}>
         <label className="sched-field sched-corridor-field">

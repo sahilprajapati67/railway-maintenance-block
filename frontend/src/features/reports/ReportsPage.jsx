@@ -153,7 +153,7 @@ function TasksByDepartmentChart({ data }) {
           <Tooltip />
           <Legend verticalAlign="bottom" wrapperStyle={{ paddingTop: 16 }} />
           {bands.map((band) => (
-            <Bar key={band} dataKey={band} stackId="tasks" fill={BAND_COLOURS[band]} />
+            <Bar key={band} dataKey={band} stackId="tasks" fill={BAND_COLOURS[band]} barSize={24} maxBarSize={28} />
           ))}
         </BarChart>
       </ResponsiveContainer>
@@ -194,7 +194,7 @@ function PriorityBandChart({ data }) {
           <XAxis dataKey="band" stroke="var(--color-text-muted)" label={{ value: 'Priority band', position: 'insideBottom', offset: -14, fill: 'var(--color-text-muted)', fontSize: 11 }} />
           <YAxis stroke="var(--color-text-muted)" allowDecimals={false} label={{ value: 'Task count', angle: -90, position: 'insideLeft', fill: 'var(--color-text-muted)', fontSize: 11 }} />
           <Tooltip />
-          <Bar dataKey="count" name="Tasks" stroke="var(--color-text)" strokeWidth={1}>
+          <Bar dataKey="count" name="Tasks" stroke="var(--color-text)" strokeWidth={1} barSize={24} maxBarSize={28}>
             {rows.map((row) => <Cell key={row.band} fill={BAND_COLOURS[row.band]} />)}
           </Bar>
         </BarChart>
@@ -230,7 +230,7 @@ function CompletedOverdueChart({ completed, overdue }) {
           <XAxis dataKey="name" stroke="var(--color-text-muted)" label={{ value: 'Category', position: 'insideBottom', offset: -14, fill: 'var(--color-text-muted)', fontSize: 11 }} />
           <YAxis stroke="var(--color-text-muted)" allowDecimals={false} label={{ value: 'Task count', angle: -90, position: 'insideLeft', fill: 'var(--color-text-muted)', fontSize: 11 }} />
           <Tooltip />
-          <Bar dataKey="value" name="Tasks" stroke="var(--color-text)" strokeWidth={1}>
+          <Bar dataKey="value" name="Tasks" stroke="var(--color-text)" strokeWidth={1} barSize={24} maxBarSize={28}>
             {rows.map((row) => (
               <Cell key={row.key} fill={row.key === 'overdue' ? 'var(--color-danger)' : BAR_COLOUR} />
             ))}
@@ -278,7 +278,7 @@ function BlockUtilisationChart({ data }) {
           <XAxis type="number" stroke="var(--color-text-muted)" domain={[0, 100]} label={{ value: 'Utilisation (%)', position: 'insideBottom', offset: -14, fill: 'var(--color-text-muted)', fontSize: 11 }} />
           <YAxis dataKey="section" type="category" width={120} stroke="var(--color-text-muted)" label={{ value: 'Section', angle: -90, position: 'insideLeft', fill: 'var(--color-text-muted)', fontSize: 11 }} />
           <Tooltip formatter={(value) => `${value}%`} />
-          <Bar dataKey="utilisation" name="Utilisation %" fill={BAR_COLOUR} stroke="var(--color-text)" strokeWidth={1} />
+          <Bar dataKey="utilisation" name="Utilisation %" fill={BAR_COLOUR} stroke="var(--color-text)" strokeWidth={1} barSize={24} maxBarSize={28} />
         </BarChart>
       </ResponsiveContainer>
     </ChartCard>
@@ -312,7 +312,7 @@ function ScheduledUnassignedChart({ scheduled, unassigned }) {
           <XAxis dataKey="name" stroke="var(--color-text-muted)" label={{ value: 'Category', position: 'insideBottom', offset: -14, fill: 'var(--color-text-muted)', fontSize: 11 }} />
           <YAxis stroke="var(--color-text-muted)" allowDecimals={false} label={{ value: 'Task count', angle: -90, position: 'insideLeft', fill: 'var(--color-text-muted)', fontSize: 11 }} />
           <Tooltip />
-          <Bar dataKey="value" name="Tasks" stroke="var(--color-text)" strokeWidth={1}>
+          <Bar dataKey="value" name="Tasks" stroke="var(--color-text)" strokeWidth={1} barSize={24} maxBarSize={28}>
             {rows.map((row) => (
               <Cell key={row.key} fill={row.key === 'unassigned' ? 'var(--color-warning)' : BAR_COLOUR} />
             ))}
@@ -355,7 +355,7 @@ function ConflictCategoriesChart({ data }) {
           <XAxis type="number" stroke="var(--color-text-muted)" allowDecimals={false} label={{ value: 'Conflict count', position: 'insideBottom', offset: -14, fill: 'var(--color-text-muted)', fontSize: 11 }} />
           <YAxis dataKey="category" type="category" width={170} stroke="var(--color-text-muted)" label={{ value: 'Category', angle: -90, position: 'insideLeft', fill: 'var(--color-text-muted)', fontSize: 11 }} />
           <Tooltip />
-          <Bar dataKey="count" name="Conflicts" fill="var(--color-ai)" stroke="var(--color-text)" strokeWidth={1} />
+          <Bar dataKey="count" name="Conflicts" fill="var(--color-ai)" stroke="var(--color-text)" strokeWidth={1} barSize={24} maxBarSize={28} />
         </BarChart>
       </ResponsiveContainer>
     </ChartCard>
@@ -409,7 +409,7 @@ function AssetAvailabilityChart({ summary }) {
               )
             }}
           />
-          <Bar dataKey="value" name="Percent" stroke="var(--color-text)" strokeWidth={1}>
+          <Bar dataKey="value" name="Percent" stroke="var(--color-text)" strokeWidth={1} barSize={24} maxBarSize={28}>
             {rows.map((row) => (
               <Cell key={row.key} fill={row.key === 'availability' ? BAR_COLOUR : 'var(--color-info)'} />
             ))}
@@ -453,12 +453,9 @@ function BaselineOptimiserChart({
       }]
     : []
   const metricDefinitions = [
-    ['scheduled_count', 'Scheduled tasks'],
-    ['unassigned_count', 'Unassigned tasks'],
     ['priority_weighted_coverage', 'Priority-weighted coverage'],
     ['distinct_blocks', 'Blocks'],
     ['hard_violations', 'Hard violations'],
-    ['conflict_count', 'Conflicts'],
     ['train_disruption_proxy_minutes', 'Train disruption proxy (minutes)'],
     ['asset_availability_pct', 'Asset availability (%)'],
     ['solve_time_ms', 'Solver time (ms)'],
@@ -573,8 +570,8 @@ function BaselineOptimiserChart({
                 <YAxis stroke="var(--color-text-muted)" label={{ value: 'Proxy minutes', angle: -90, position: 'insideLeft', fill: 'var(--color-text-muted)', fontSize: 11 }} />
                 <Tooltip />
                 <Legend verticalAlign="bottom" wrapperStyle={{ paddingTop: 16 }} />
-                <Bar dataKey="baseline" name="First-fit heuristic" fill="var(--color-warning)" stroke="var(--color-text)" strokeWidth={1} />
-                <Bar dataKey="optimiser" name="Optimiser" fill={BAR_COLOUR} stroke="var(--color-text)" strokeWidth={1} />
+                <Bar dataKey="baseline" name="First-fit heuristic" fill="var(--color-warning)" stroke="var(--color-text)" strokeWidth={1} barSize={24} maxBarSize={28} />
+                <Bar dataKey="optimiser" name="Optimiser" fill={BAR_COLOUR} stroke="var(--color-text)" strokeWidth={1} barSize={24} maxBarSize={28} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -738,11 +735,7 @@ export default function ReportsPage() {
 
       {!summaryQuery.isLoading && !summaryQuery.isError && summary && (
         <>
-          {(summary.tasks_by_department_and_priority?.length ?? 0) === 0
-            && (summary.scheduled_count ?? 0) === 0
-            && (summary.unassigned_count ?? 0) === 0
-            && Object.keys(summary.block_utilisation_by_section ?? {}).length === 0
-            && Object.keys(summary.conflicts_by_category ?? {}).length === 0 && (
+          {(summary.tasks_by_department_and_priority?.length ?? 0) === 0 && (
               <section className="reports-empty-state" aria-label="No report data">
                 <h2>No report data is available yet</h2>
                 <p>Create or import simulated maintenance tasks and generate a schedule to populate these charts.</p>
@@ -756,12 +749,6 @@ export default function ReportsPage() {
               completed={summary.completed_task_count ?? 0}
               overdue={summary.overdue_task_count ?? 0}
             />
-            <ScheduledUnassignedChart
-              scheduled={summary.scheduled_count ?? 0}
-              unassigned={summary.unassigned_count ?? 0}
-            />
-            <BlockUtilisationChart data={summary.block_utilisation_by_section ?? {}} />
-            <ConflictCategoriesChart data={summary.conflicts_by_category ?? {}} />
             <AssetAvailabilityChart summary={summary} />
             <BaselineOptimiserChart
               runsQuery={runsQuery}

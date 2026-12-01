@@ -78,19 +78,39 @@ export default function TopBar({ simulation }) {
         <span className="topbar-context-divider" aria-hidden="true">/</span>
         <span className="topbar-context-subtitle">Planning workspace</span>
       </div>
+      <div className="hidden md:flex items-center ml-4 px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs text-[#64748B] w-60">
+        <span className="mr-2">🔍</span>
+        <input
+          type="search"
+          placeholder="Search..."
+          aria-label="Global search"
+          className="bg-transparent outline-none flex-1 text-[#0F172A] placeholder:text-[#94A3B8]"
+        />
+        <kbd className="px-1.5 py-0.5 text-[10px] font-semibold bg-white border border-[#E2E8F0] rounded text-[#64748B]">⌘K</kbd>
+      </div>
       <div className="topbar-spacer" />
-      <span className={`topbar-simulation-pill ${statusText === 'Offline' ? 'is-offline' : ''}`} aria-label={`Simulation · ${statusText}`}>
-        <span className="status-dot" />Simulation · {statusText}
-      </span>
-      <div className="topbar-clock"><span>Simulated time</span><strong className="tabular">{formatSimulationTime(state?.simulation_time)}</strong></div>
-      <div className="topbar-api" title={isError ? 'API offline' : `API v${healthData?.version ?? '…'}`} aria-label={isError ? 'API offline' : 'API connected'}>
-        <span className={`status-dot ${isError ? 'is-danger' : 'is-success'}`} /><span>{isError ? 'Offline' : 'API'}</span>
+      <div
+        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold ${
+          isError ? 'bg-[#FEE2E2] text-[#B91C1C]' : 'bg-[#DCFCE7] text-[#15803D]'
+        }`}
+        title={isError ? 'API offline' : `API v${healthData?.version ?? '…'}`}
+        aria-label={isError ? 'API offline' : 'API Connected'}
+      >
+        <span className={`status-dot ${isError ? 'is-danger' : 'is-success'}`} />
+        <span>{isError ? 'API Offline' : 'API Connected'}</span>
       </div>
       {mayCreateTasks && <button type="button" className="topbar-quick-action" onClick={() => navigate('/maintenance')} aria-label="Create maintenance task"><span aria-hidden="true">＋</span><span className="quick-action-label">New task</span></button>}
       <div className="topbar-alerts-wrap">
-        <button ref={alertsButtonRef} type="button" className="topbar-alerts" aria-label={`Alerts, ${simulation.alertCount} open`} aria-expanded={alertsOpen} onClick={() => setAlertsOpen((value) => !value)}>
+        <button
+          ref={alertsButtonRef}
+          type="button"
+          className="topbar-alerts !text-black hover:!bg-[#F4EB28] hover:!text-[#191E24] hover:!border-[#C2B535] transition-colors"
+          aria-label={`Alerts, ${simulation.alertCount} open`}
+          aria-expanded={alertsOpen}
+          onClick={() => setAlertsOpen((value) => !value)}
+        >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4" /></svg>
-          <span>Alerts</span><span className="alerts-count">{simulation.alertCount}</span>
+          <span className="alerts-count">{simulation.alertCount}</span>
         </button>
         <AlertsPanel open={alertsOpen} onClose={closeAlerts} liveEvents={simulation.alertEvents} connected={simulation.connected} stale={simulation.stale} role={user?.role} onOpenCount={simulation.setAlertCount} />
       </div>

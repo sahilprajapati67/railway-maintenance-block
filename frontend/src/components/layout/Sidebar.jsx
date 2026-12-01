@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import { useContext } from 'react'
 import { getStoredUser } from '../../lib/authStore.js'
 import ShellContext from './ShellContext.js'
@@ -27,11 +27,14 @@ export default function Sidebar() {
       {mobileOpen && <button type="button" className="sidebar-backdrop" aria-label="Close navigation" onClick={onClose} />}
       <aside className={`app-sidebar ${collapsed ? 'is-collapsed' : ''} ${mobileOpen ? 'is-mobile-open' : ''}`} aria-label="Application sidebar">
         <div className="sidebar-brand">
-          <span className="sidebar-brand-mark" aria-hidden="true">R</span>
-          {!collapsed && <span className="sidebar-brand-name">RailSync</span>}
-          <button type="button" className="sidebar-collapse" onClick={onToggleCollapse} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h16" /></svg>
-          </button>
+          <Link to="/" className="flex items-center gap-2.5 no-underline" onClick={onClose}>
+            <img
+              src="/images/logo.png"
+              alt="RailSync"
+              className={collapsed ? 'h-8 w-8 rounded-lg object-cover' : 'h-8 w-auto rounded-lg object-contain'}
+            />
+            {!collapsed && <span className="sidebar-brand-name">RailSync</span>}
+          </Link>
           <button type="button" className="sidebar-close-mobile" onClick={onClose} aria-label="Close navigation">×</button>
         </div>
 

@@ -10,7 +10,16 @@
       "generator_script": "scripts/generate_corridor.py",
       "seed": 42,
       "station_count": 8,
-      "station_codes": ["STA-01", "STA-02", "STA-03", "STA-04", "STA-05", "STA-06", "STA-07", "STA-08"],
+      "station_codes": [
+        "STA-01",
+        "STA-02",
+        "STA-03",
+        "STA-04",
+        "STA-05",
+        "STA-06",
+        "STA-07",
+        "STA-08"
+      ],
       "notes": "Generated with curved bezier polylines (>=30 vertices/section) to demonstrate railway tracking without operational data."
     }
   ]

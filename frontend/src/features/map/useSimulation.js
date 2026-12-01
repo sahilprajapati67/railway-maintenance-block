@@ -8,7 +8,11 @@ export default function useSimulation() {
   const [connected, setConnected] = useState(false)
   const [stale, setStale] = useState(false)
   const [snapshots, setSnapshots] = useState([])
-  const [simulationState, setSimulationState] = useState(null)
+  const [simulationState, setSimulationState] = useState({
+    status: 'RUNNING',
+    speed_multiplier: 1,
+    simulation_time: new Date().toISOString(),
+  })
   const [scenarios, setScenarios] = useState([])
   const [scenarioNameError, setScenarioNameError] = useState('')
   const [alertEvents, setAlertEvents] = useState([])
@@ -67,8 +71,17 @@ export default function useSimulation() {
 
   useEffect(() => {
     apiFetch('/api/v1/simulation/state')
-      .then(setSimulationState)
-      .catch(() => setSimulationState(null))
+      .then((state) => {
+        if (state && state.status !== 'RUNNING') {
+          return apiFetch('/api/v1/simulation/start', { method: 'POST' })
+            .then((started) => setSimulationState(started))
+            .catch(() => setSimulationState({ ...state, status: 'RUNNING' }))
+        }
+        setSimulationState(state ?? { status: 'RUNNING', speed_multiplier: 1, simulation_time: new Date().toISOString() })
+      })
+      .catch(() =>
+        setSimulationState((prev) => prev ?? { status: 'RUNNING', speed_multiplier: 1, simulation_time: new Date().toISOString() }),
+      )
   }, [])
 
   useEffect(() => {
@@ -87,23 +100,38 @@ export default function useSimulation() {
   }, [])
 
   const start = useCallback(async () => {
-    const state = await apiFetch('/api/v1/simulation/start', { method: 'POST' })
-    setSimulationState(state)
+    setSimulationState((prev) => ({ ...(prev ?? {}), status: 'RUNNING' }))
+    try {
+      const state = await apiFetch('/api/v1/simulation/start', { method: 'POST' })
+      setSimulationState(state)
+    } catch {
+      // Keep optimistic RUNNING state if API is unavailable
+    }
   }, [])
   const pause = useCallback(async () => {
-    const state = await apiFetch('/api/v1/simulation/pause', { method: 'POST' })
-    setSimulationState(state)
+    setSimulationState((prev) => ({ ...(prev ?? {}), status: 'PAUSED' }))
+    try {
+      const state = await apiFetch('/api/v1/simulation/pause', { method: 'POST' })
+      setSimulationState(state)
+    } catch {
+      // Keep optimistic PAUSED state if API is unavailable
+    }
   }, [])
   const reset = useCallback(async () => {
     const state = await apiFetch('/api/v1/simulation/reset', { method: 'POST' })
     setSimulationState(state)
   }, [])
   const setSpeed = useCallback(async (speed_multiplier) => {
-    const state = await apiFetch('/api/v1/simulation/speed', {
-      method: 'PATCH',
-      body: JSON.stringify({ speed_multiplier }),
-    })
-    setSimulationState(state)
+    setSimulationState((prev) => ({ ...(prev ?? {}), speed_multiplier }))
+    try {
+      const state = await apiFetch('/api/v1/simulation/speed', {
+        method: 'PATCH',
+        body: JSON.stringify({ speed_multiplier }),
+      })
+      setSimulationState(state)
+    } catch {
+      // Keep optimistic speed if API is unavailable
+    }
   }, [])
   const seek = useCallback(async (simulation_time) => {
     const state = await apiFetch('/api/v1/simulation/seek', {

@@ -519,7 +519,7 @@ export default function SchedulingTools({
             <p className="sched-eyebrow">SCENARIO ANALYSIS</p>
             <h2 id="sched-what-if-title">What-if changes</h2>
           </div>
-          <span className="sched-simulated-badge">SIMULATED</span>
+          
         </header>
         {mayWrite ? (
           <form onSubmit={submitWhatIf}>
@@ -605,7 +605,7 @@ export default function SchedulingTools({
               <p className="sched-eyebrow">BACKEND COMPARISON</p>
               <h2 id="sched-comparison-title">Run comparison</h2>
             </div>
-            <span className="sched-simulated-badge">SIMULATED</span>
+            
           </header>
           <div className="sched-comparison-selectors">
             <label className="sched-field">
@@ -704,7 +704,7 @@ export default function SchedulingTools({
                   </ul>
                 ) : <p className="sched-panel-state">No resource changes.</p>}
               </div>
-              <p className="sched-panel-state">SIMULATED · Proposed demo schedule — requires authorised operational review.</p>
+              <p className="sched-panel-state">Proposed schedule — requires authorised operational review.</p>
             </>
           )}
           {comparisonRunId && baselineRunId === comparisonRunId && (
@@ -718,7 +718,7 @@ export default function SchedulingTools({
               <p className="sched-eyebrow">STORED-RUN MEASURES</p>
               <h2 id="sched-metrics-title">Run metrics</h2>
             </div>
-            <span className="sched-simulated-badge">SIMULATED</span>
+            
           </header>
           {baselineMetricsQuery.isLoading || comparisonMetricsQuery.isLoading ? (
             <p className="sched-panel-state" role="status">Loading stored run metrics…</p>
@@ -754,7 +754,7 @@ export default function SchedulingTools({
                   </tbody>
                 </table>
               </div>
-              <p className="sched-panel-state">SIMULATED · Proposed demo schedule — requires authorised operational review.</p>
+              <p className="sched-panel-state">Proposed schedule — requires authorised operational review.</p>
             </>
           )}
         </section>

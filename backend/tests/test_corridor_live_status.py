@@ -1,13 +1,14 @@
 """Unit tests for corridor live status derivation."""
 
-from datetime import datetime, timezone
 import uuid
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
-import pytest
-
 from app.models.entities import Corridor, RailwaySection
-from app.services.corridor_status_service import derive_corridor_status, _section_midpoint
+from app.services.corridor_status_service import (
+    _section_midpoint,
+    derive_corridor_status,
+)
 
 
 def test_section_midpoint_calculation():
@@ -73,6 +74,7 @@ def test_derive_corridor_status_precedence_and_mapping():
     b1.task.department.name = "Engineering"
     b1.task.priority_band = "HIGH"
     b1.task.priority_score = 85.0
+    b1.task.severity = "HIGH"
     b1.task.work_type = "Track Renewal"
 
     b2 = MagicMock()
@@ -93,6 +95,7 @@ def test_derive_corridor_status_precedence_and_mapping():
     b2.task.department.name = "Signal & Telecom"
     b2.task.priority_band = "MEDIUM"
     b2.task.priority_score = 70.0
+    b2.task.severity = "MEDIUM"
     b2.task.work_type = "Signal Overhaul"
 
     # db.execute for schedule run
@@ -106,10 +109,23 @@ def test_derive_corridor_status_precedence_and_mapping():
     assign1 = MagicMock()
     assign1.block = b1
     assign1.task = b1.task
+    assign1.task_id = b1.task.id
 
     assign2 = MagicMock()
     assign2.block = b2
     assign2.task = b2.task
+    assign2.task_id = b2.task.id
+
+    exec_priority_mock = MagicMock()
+    priority1 = MagicMock()
+    priority1.task_id = b1.task.id
+    priority1.priority_band = "HIGH"
+    priority1.score = 85.0
+    priority2 = MagicMock()
+    priority2.task_id = b2.task.id
+    priority2.priority_band = "MEDIUM"
+    priority2.score = 70.0
+    exec_priority_mock.scalars.return_value.all.return_value = [priority1, priority2]
 
     exec_assignments_mock = MagicMock()
     exec_assignments_mock.scalars.return_value.all.return_value = [assign1, assign2]
@@ -126,6 +142,7 @@ def test_derive_corridor_status_precedence_and_mapping():
         exec_sections_mock,
         exec_run_mock,
         exec_assignments_mock,
+        exec_priority_mock,
         exec_trainruns_mock,
     ]
 
@@ -146,7 +163,7 @@ def test_derive_corridor_status_precedence_and_mapping():
         mock_snapshot.speed_kmph = 85.0
         mock_snapshot.progress_m = 15000.0
         mock_engine.snapshot_at.return_value = mock_snapshot
-        
+
         mock_edge = MagicMock()
         mock_edge.section_id = s2_id
         mock_engine._edge_for_distance.return_value = mock_edge

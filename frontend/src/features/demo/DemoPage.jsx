@@ -42,10 +42,14 @@ export default function DemoPage() {
     <div className="min-h-screen flex flex-col bg-rs-bg text-rs-text font-sans">
       <header className="h-16 bg-rs-surface border-b border-rs-border px-6 flex items-center justify-between sticky top-0 z-40">
         <div className="flex items-center gap-3">
-          <Link to="/" className="w-8 h-8 rounded-lg bg-rs-primary flex items-center justify-center font-bold text-white shadow-sm">
-            RS
+          <Link to="/" className="flex items-center gap-3">
+            <img
+              src="/images/logo.png"
+              alt="RailSync"
+              className="h-9 w-auto rounded-lg object-contain"
+            />
+            <span className="text-xl font-bold tracking-tight text-rs-text">RailSync</span>
           </Link>
-          <span className="text-xl font-bold tracking-tight text-rs-text">RailSync</span>
           <span className="text-xs px-2 py-0.5 rounded bg-rs-surface-alt text-rs-muted border border-rs-border">
             Demo Guide
           </span>

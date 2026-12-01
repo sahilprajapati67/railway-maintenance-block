@@ -7,6 +7,7 @@ import {
 } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import { StaticMapLayers } from '../map/LiveOperationsPage.jsx'
+import CorridorSimulationOverlay from '../map/CorridorSimulationOverlay.jsx'
 import { useDashboardMap } from '../../hooks/useDashboard.js'
 
 function mapPoints(geojson) {
@@ -66,14 +67,14 @@ export default function DashboardMapCard({ corridorId }) {
             <MapContainer
               center={points[0]}
               zoom={9}
-              className={tileFailed ? 'dashboard-map neutral-map' : 'dashboard-map'}
-              aria-label="SIMULATED corridor map"
+              className="dashboard-map neutral-map"
+              aria-label="Railway corridor map"
               attributionControl
             >
               {!tileFailed && (
                 <TileLayer
-                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                  url="https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png"
+                  attribution='&copy; <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a>'
                   eventHandlers={{ tileerror: () => setTileFailed(true) }}
                 />
               )}
@@ -85,6 +86,7 @@ export default function DashboardMapCard({ corridorId }) {
                 stationLabels={false}
                 selectedRoute={null}
               />
+              <CorridorSimulationOverlay isRunning speedMultiplier={1} />
             </MapContainer>
           </div>
           <p className="dashboard-map-attribution">
