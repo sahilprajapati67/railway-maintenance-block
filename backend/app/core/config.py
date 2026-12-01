@@ -8,7 +8,7 @@ DATABASE_URL.
 
 from pathlib import Path
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
@@ -37,6 +37,15 @@ class Settings(BaseSettings):
     test_database_url: str = (
         "postgresql+psycopg://railsync:railsync_dev@localhost:5432/railsync_test"
     )
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def use_psycopg_driver(cls, value: str) -> str:
+        if value.startswith("postgres://"):
+            return "postgresql+psycopg://" + value[len("postgres://"):]
+        if value.startswith("postgresql://"):
+            return "postgresql+psycopg://" + value[len("postgresql://"):]
+        return value
 
     # ── CORS ──────────────────────────────────────────────────────────────────
     frontend_origin: str = "http://localhost:5173"

@@ -1,6 +1,6 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 # RailSync backend — pinned dependencies
-# Tested on Python 3.11.  Run from the backend/ directory.
+# Tested on Python 3.12.  Run from the backend/ directory.
 # Update this header with the exact installed versions after first install:
 #   pip install -r requirements.txt && pip freeze > requirements-lock.txt
 # ═══════════════════════════════════════════════════════════════════════════════
