@@ -17,7 +17,10 @@ _DEFAULT_SECRET_KEY = "insecure_dev_key_replace_in_production_min_32_chars"
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(
+            str(_REPOSITORY_ROOT / ".env"),
+            str(_REPOSITORY_ROOT / "backend" / ".env"),
+        ),
         env_file_encoding="utf-8",
         extra="ignore",
     )

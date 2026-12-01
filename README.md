@@ -24,6 +24,8 @@ AI-Assisted Railway Maintenance Planning and Block-Scheduling Decision-Support P
 cp .env.example .env
 ```
 
+The backend loads the repository-root `.env` file and lets `backend/.env` override it when present.
+
 ### Step 2: Start PostgreSQL Database
 ```bash
 docker compose up -d db
