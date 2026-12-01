@@ -3,18 +3,13 @@ import { Link } from 'react-router-dom'
 export default function DemoPage() {
   const accounts = [
     { role: 'PLANNER', email: 'planner@railsync.demo', description: 'Can create tasks, run solver scheduling, submit runs for review, triage conflicts.' },
-    { role: 'REVIEWER', email: 'reviewer@railsync.demo', description: 'Can approve, reject, or request changes on submitted schedule runs.' },
-    { role: 'ADMIN', email: 'admin@railsync.demo', description: 'Full access including user management and system settings.' },
-    { role: 'ENG_COORDINATOR', email: 'eng@railsync.demo', description: 'Engineering department task management and status updates.' },
-    { role: 'TRD_COORDINATOR', email: 'trd@railsync.demo', description: 'Traction distribution department task management.' },
-    { role: 'SNT_COORDINATOR', email: 'snt@railsync.demo', description: 'Signal & Telecom department task management.' },
   ]
 
   const walkthroughSteps = [
     {
       step: '1',
       title: 'Sign In to the Prototype',
-      description: 'Use any demo account listed below. The shared demo password is railsync_demo_2026.',
+      description: 'Use the planner demo account listed below. Its shared demo password is railsync_demo_2026.',
     },
     {
       step: '2',
@@ -33,8 +28,8 @@ export default function DemoPage() {
     },
     {
       step: '5',
-      title: 'Submit & Authorise Proposals',
-      description: 'Planners submit valid schedules to the Approvals queue; Reviewers approve or reject with audit trail logging.',
+      title: 'Submit a Proposal for Review',
+      description: 'Planners can submit valid schedules to the Approvals queue. Reviewer access is not enabled for this public demo.',
     },
   ]
 
@@ -80,9 +75,9 @@ export default function DemoPage() {
 
         {/* Demo Credentials Notice per §6 */}
         <section className="bg-rs-surface border border-rs-border rounded-xl p-8 shadow-card mb-12">
-          <h1 className="text-2xl font-bold text-rs-text mb-2">Demo Credentials & Role Profiles</h1>
+          <h1 className="text-2xl font-bold text-rs-text mb-2">Demo Credential & Role Profile</h1>
           <p className="text-sm text-rs-muted mb-6">
-            All demo users share the password: <code className="bg-rs-surface-alt px-2 py-1 rounded text-rs-primary font-mono font-bold">railsync_demo_2026</code>
+            The planner demo account uses the shared password: <code className="bg-rs-surface-alt px-2 py-1 rounded text-rs-primary font-mono font-bold">railsync_demo_2026</code>
           </p>
 
           <div className="overflow-x-auto">

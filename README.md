@@ -40,9 +40,14 @@ alembic upgrade head
 # Generate synthetic corridor geojson (deterministic)
 python scripts/generate_corridor.py
 
-# Seed demo dataset (stations, sections, trains, tasks, demo users)
+# Seed the full local demo dataset, including shared-password admin credentials
 python scripts/seed_demo.py
+
+# For a public demo, seed the simulated dataset with only the planner account active
+python scripts/seed_demo.py --planner-only
 ```
+
+Do not use the full seed profile on a public deployment: it creates an admin with a publicly documented shared password.
 
 ### Step 4: Backend Setup
 ```bash

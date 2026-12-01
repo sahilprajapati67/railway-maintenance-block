@@ -179,6 +179,35 @@ def test_seed_determinism(db_session):
     assert counts["tasks"] == 25
 
 
+def test_seed_can_keep_only_planner_demo_account_active(db_session):
+    demo_emails = {
+        "admin@railsync.demo",
+        "planner@railsync.demo",
+        "coordinator@railsync.demo",
+        "reviewer@railsync.demo",
+    }
+    original_active_state = {
+        user.email: user.is_active
+        for user in db_session.query(User).filter(User.email.in_(demo_emails)).all()
+    }
+
+    try:
+        counts = seed_database(db_session, demo_user_emails={"planner@railsync.demo"})
+        active_emails = {
+            user.email
+            for user in db_session.query(User)
+            .filter(User.email.in_(demo_emails), User.is_active.is_(True))
+            .all()
+        }
+        assert counts["users"] == 1
+        assert active_emails == {"planner@railsync.demo"}
+    finally:
+        for user in db_session.query(User).filter(User.email.in_(demo_emails)).all():
+            if user.email in original_active_state:
+                user.is_active = original_active_state[user.email]
+        db_session.commit()
+
+
 # ── 3. Check Constraints ──────────────────────────────────────────────────────
 
 def test_negative_or_zero_duration_rejected(db_session):

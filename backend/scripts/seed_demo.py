@@ -12,8 +12,10 @@ Seed demo dataset for RailSync Decision Support Platform:
 - 5 Simulation Scenario packs
 All data tagged with data_source_type='SIMULATED' and appropriate provenance.
 Idempotent: skips already inserted records or updates them.
+Use --planner-only to seed simulated data without an active shared-password admin.
 """
 
+import argparse
 import json
 import os
 from datetime import datetime, timedelta, timezone
@@ -43,14 +45,14 @@ from app.models.entities import (
 )
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-DEMO_PASSWORD = "railsync_demo_2026"  # Demo only; never use in production.
+DEMO_PASSWORD = "railsync_demo_2026"  # Public password; production seed mode must exclude privileged roles.
 
 
 def get_password_hash(password: str) -> str:
     return pwd_context.hash(password)
 
 
-def seed_database(db: Session) -> dict:
+def seed_database(db: Session, *, demo_user_emails: set[str] | None = None) -> dict:
     # 1. Departments
     dept_map = {}
     dept_specs = [
@@ -81,7 +83,7 @@ def seed_database(db: Session) -> dict:
         dept_map[code] = dept
 
     # 2. Demo Users (one per role)
-    # Demo only; never use seeded credentials in production.
+    # The published shared password is only safe for the planner-only seed profile.
     demo_pw = get_password_hash(DEMO_PASSWORD)
     user_specs = [
         ("admin@railsync.demo", "System Administrator", "ADMIN", dept_map["ENG"].id),
@@ -99,9 +101,23 @@ def seed_database(db: Session) -> dict:
         ),
         ("reviewer@railsync.demo", "Operating Review Officer", "REVIEWER", None),
     ]
+    unknown_emails = (
+        demo_user_emails - {email for email, *_ in user_specs}
+        if demo_user_emails is not None
+        else set()
+    )
+    if unknown_emails:
+        raise ValueError(
+            f"Unknown demo user email(s): {', '.join(sorted(unknown_emails))}"
+        )
+
     users = []
     for email, full_name, role, d_id in user_specs:
         user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
+        if demo_user_emails is not None and email not in demo_user_emails:
+            if user is not None:
+                user.is_active = False
+            continue
         if not user:
             user = User(
                 email=email,
@@ -966,9 +982,18 @@ def seed_database(db: Session) -> dict:
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Seed RailSync simulated demo data.")
+    parser.add_argument(
+        "--planner-only",
+        action="store_true",
+        help="Seed simulated data and disable other seeded demo accounts.",
+    )
+    args = parser.parse_args()
+
     db = SessionLocal()
     try:
-        counts = seed_database(db)
+        planner_only = {"planner@railsync.demo"} if args.planner_only else None
+        counts = seed_database(db, demo_user_emails=planner_only)
         print("Successfully seeded RailSync database:")
         for k, v in counts.items():
             print(f"  - {k}: {v}")
