@@ -12,6 +12,14 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: railsync-db
+          property: connectionString
       - key: FRONTEND_ORIGIN
-        sync: false
+        value: https://railway-maintenance-block.vercel.app
+
+databases:
+  - name: railsync-db
+    plan: free
+    databaseName: railsync
+    user: railsync
