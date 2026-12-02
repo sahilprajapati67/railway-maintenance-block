@@ -87,8 +87,8 @@ npm run dev
 
 ## 3. Deployment
 
-- **Frontend (Vercel):** Import the repository and set the project root to `frontend`. Use `npm run build` as the build command and `dist` as the output directory. Set `VITE_API_BASE_URL` to the deployed Render API origin, without a trailing slash. The Vercel rewrite config supports client-side routes.
-- **Backend (Render):** Create a Blueprint from the repository root using `render.yaml` (Free web service). The Docker image runs Alembic migrations before starting the API and exposes `/api/v1/health` as its health check. Set `DATABASE_URL` to a PostgreSQL connection string and `FRONTEND_ORIGIN` to the Vercel site origin in the Render service environment. Render's Free Postgres expires after 30 days; use a database provider with a suitable free plan for longer-lived demo data.
+- **Frontend (Vercel):** Import the repository and set the project root to `frontend`. Use `npm run build` as the build command and `dist` as the output directory. Set `VITE_API_BASE_URL` to the deployed backend origin, without a trailing slash. The Vercel rewrite config supports client-side routes.
+- **Backend (Vercel):** Create a separate Vercel project from the same repository with its root directory set to `backend`. The Python runtime loads `app.main:app` from `pyproject.toml`. Configure `APP_ENV=production`, `SECRET_KEY`, `DATABASE_URL`, and `FRONTEND_ORIGIN` in the backend project's environment settings. Apply Alembic migrations separately before routing production traffic. Python WebSocket support on Vercel is in Beta and connections are limited by the function duration.
 - Keep production secrets in the hosting providers' environment-variable settings; never commit `.env` files. The ML model artifact is excluded from Git and the image, so the backend uses its existing rule-based fallback when that artifact is unavailable.
 
 ---

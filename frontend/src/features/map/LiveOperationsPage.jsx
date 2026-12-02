@@ -771,7 +771,7 @@ export default function LiveOperationsPage() {
         />
       </div>
 
-      <div className="operations-layout">
+      <div className={`operations-layout ${selectedSnapshot ? 'has-inspector' : ''}`}>
         <div className="map-shell">
           <div className="map-layers flex flex-wrap items-center gap-2" aria-label="Map layer controls">
             {[
@@ -784,16 +784,16 @@ export default function LiveOperationsPage() {
                 key={pill.id}
                 type="button"
                 onClick={() => setLayerFilter(pill.id)}
-                className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
                   layerFilter === pill.id
-                    ? 'bg-rs-primary text-white border-rs-primary'
-                    : 'bg-rs-surface text-rs-muted border-rs-border hover:text-rs-text'
+                    ? '!bg-[#38BDF8] !text-[#0F172A] !border-[#38BDF8]'
+                    : '!bg-[#1E293B] !text-[#E2E8F0] !border-[#334155] hover:!bg-[#334155] hover:!text-white'
                 }`}
               >
                 {pill.label}
               </button>
             ))}
-            <button onClick={fitCorridor}>Fit corridor</button>
+            <button type="button" onClick={fitCorridor} className="ml-auto">Fit corridor</button>
           </div>
           <MapContainer
             center={[23.1, 77.9]}
@@ -802,11 +802,19 @@ export default function LiveOperationsPage() {
             attributionControl
           >
             {!tileFailed && (
-              <TileLayer
-                url="https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png"
-                attribution='&copy; <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a>'
-                eventHandlers={{ tileerror: () => setTileFailed(true) }}
-              />
+              <>
+                <TileLayer
+                  url="https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png"
+                  opacity={0.35}
+                  attribution='&copy; <a href="https://carto.com/">CARTO</a>'
+                  eventHandlers={{ tileerror: () => setTileFailed(true) }}
+                />
+                <TileLayer
+                  url="https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png"
+                  opacity={0.95}
+                  attribution='&copy; <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a>'
+                />
+              </>
             )}
             <FitCorridor bounds={bounds} trigger={fitTrigger} />
             <StaticMapLayers

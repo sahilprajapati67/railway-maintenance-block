@@ -72,11 +72,19 @@ export default function DashboardMapCard({ corridorId }) {
               attributionControl
             >
               {!tileFailed && (
-                <TileLayer
-                  url="https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png"
-                  attribution='&copy; <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a>'
-                  eventHandlers={{ tileerror: () => setTileFailed(true) }}
-                />
+                <>
+                  <TileLayer
+                    url="https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png"
+                    opacity={0.35}
+                    attribution='&copy; <a href="https://carto.com/">CARTO</a>'
+                    eventHandlers={{ tileerror: () => setTileFailed(true) }}
+                  />
+                  <TileLayer
+                    url="https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png"
+                    opacity={0.95}
+                    attribution='&copy; <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a>'
+                  />
+                </>
               )}
               <FitMapBounds points={points} />
               <StaticMapLayers
