@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CircleMarker, Marker, Polyline, Popup, Tooltip, useMap } from 'react-leaflet'
 import L from 'leaflet'
+import * as turf from '@turf/turf'
 
 export const CORRIDOR_STATIONS = [
   { id: 'BPL', name: 'Bhopal', coords: [23.267, 77.413] },
+  { id: 'RKMP', name: 'Rani Kamalapati', coords: [23.221, 77.438] },
   { id: 'MDDP', name: 'Mandideep', coords: [23.095, 77.515] },
   { id: 'ODG', name: 'Obaidullaganj', coords: [22.987, 77.571] },
   { id: 'BKA', name: 'Barkhera', coords: [22.875, 77.625] },
@@ -15,6 +17,71 @@ export const CORRIDOR_STATIONS = [
   { id: 'BKH', name: 'Bankhedi', coords: [22.776, 78.532] },
   { id: 'GAR', name: 'Gadarwara', coords: [22.921, 78.784] },
 ]
+
+// Dense railway track geometry following actual Bhopal -> Itarsi -> Pipariya -> Gadarwara rail curves
+export const CORRIDOR_TRACK_GEOMETRY = [
+  [23.267, 77.413],
+  [23.249, 77.425],
+  [23.234, 77.434],
+  [23.221, 77.438], // Rani Kamalapati
+  [23.194, 77.451],
+  [23.168, 77.469],
+  [23.139, 77.491],
+  [23.116, 77.504],
+  [23.095, 77.515], // Mandideep
+  [23.068, 77.529],
+  [23.041, 77.542],
+  [23.013, 77.558],
+  [22.987, 77.571], // Obaidullaganj
+  [22.958, 77.588],
+  [22.931, 77.603],
+  [22.904, 77.611],
+  [22.875, 77.625], // Barkhera (Vindhya ghat curves)
+  [22.851, 77.641],
+  [22.826, 77.649],
+  [22.799, 77.663],
+  [22.772, 77.674], // Budni
+  [22.759, 77.697], // Narmada bridge curve
+  [22.744, 77.727], // Narmadapuram
+  [22.711, 77.742],
+  [22.678, 77.751],
+  [22.646, 77.759],
+  [22.615, 77.764], // Itarsi Jn
+  [22.628, 77.812],
+  [22.641, 77.871],
+  [22.656, 77.936],
+  [22.671, 78.005],
+  [22.685, 78.074],
+  [22.696, 78.138],
+  [22.705, 78.198], // Sohagpur
+  [22.721, 78.241],
+  [22.739, 78.282],
+  [22.753, 78.319],
+  [22.764, 78.353], // Pipariya
+  [22.769, 78.404],
+  [22.772, 78.451],
+  [22.774, 78.494],
+  [22.776, 78.532], // Bankhedi
+  [22.799, 78.584],
+  [22.828, 78.637],
+  [22.861, 78.691],
+  [22.893, 78.739],
+  [22.921, 78.784], // Gadarwara
+]
+
+export function snapPointToCorridorTrack(lat, lng) {
+  const line = turf.lineString(CORRIDOR_TRACK_GEOMETRY.map(([lt, ln]) => [ln, lt]))
+  const pt = turf.point([lng, lat])
+  const snapped = turf.nearestPointOnLine(line, pt, { units: 'meters' })
+  const [snappedLng, snappedLat] = snapped.geometry.coordinates
+  const distanceMeters = snapped.properties?.dist ?? 0
+  return {
+    lat: snappedLat,
+    lng: snappedLng,
+    distanceMeters,
+    locationKm: snapped.properties?.location ?? 0,
+  }
+}
 
 export const MAINTENANCE_SECTIONS = [
   {
@@ -226,12 +293,15 @@ export default function CorridorSimulationOverlay({
   showTrains = true,
   showMaintenance = true,
   focusTarget = null,
+  customBlocks = [],
+  draftBlock = null,
+  onDragDraftBlock,
   onScheduleBlock,
 }) {
   const [trains, setTrains] = useState(INITIAL_TRAINS)
   const lastFrameRef = useRef(null)
 
-  const trackCoords = useMemo(() => CORRIDOR_STATIONS.map((s) => s.coords), [])
+  const trackCoords = useMemo(() => CORRIDOR_TRACK_GEOMETRY, [])
 
   useEffect(() => {
     if (!isRunning) {
@@ -336,6 +406,57 @@ export default function CorridorSimulationOverlay({
             </Tooltip>
           </CircleMarker>
         ))}
+
+      {/* Officer-Confirmed Maintenance Blocks */}
+      {showMaintenance &&
+        customBlocks.map((block) => {
+          const color =
+            block.blockType === 'Restricted'
+              ? '#DC2626'
+              : block.blockType === 'Active maintenance'
+                ? '#EA580C'
+                : '#D97706'
+          return (
+            <CircleMarker
+              key={block.id}
+              center={[block.lat, block.lng]}
+              radius={10}
+              pathOptions={{ color: '#FFFFFF', weight: 2.5, fillColor: color, fillOpacity: 0.95 }}
+            >
+              <Popup>
+                <div className="text-xs space-y-1 max-w-xs">
+                  <div className="font-bold text-slate-900">{block.blockType}</div>
+                  <div className="text-slate-600">
+                    Snapped: {block.lat.toFixed(5)}, {block.lng.toFixed(5)}
+                  </div>
+                  <div className="text-slate-600">
+                    GPS Offset: {Math.round(block.distanceMeters)}m · Accuracy: ±{Math.round(block.gpsAccuracy ?? 0)}m
+                  </div>
+                  {block.duration && <div className="text-slate-700">Duration: <strong>{block.duration}</strong></div>}
+                  {block.notes && <div className="text-slate-700">{block.notes}</div>}
+                </div>
+              </Popup>
+            </CircleMarker>
+          )
+        })}
+
+      {/* Draggable Draft Block Marker (snaps to track on dragend) */}
+      {draftBlock && (
+        <Marker
+          position={[draftBlock.lat, draftBlock.lng]}
+          draggable
+          eventHandlers={{
+            dragend: (event) => {
+              const { lat, lng } = event.target.getLatLng()
+              onDragDraftBlock?.(lat, lng)
+            },
+          }}
+        >
+          <Tooltip permanent direction="top" offset={[0, -10]}>
+            <span className="text-[11px] font-bold">Drag to refine block position</span>
+          </Tooltip>
+        </Marker>
+      )}
 
       {/* Animated Moving Trains */}
       {showTrains &&

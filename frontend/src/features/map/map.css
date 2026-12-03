@@ -23,11 +23,16 @@
   flex: 1 1 auto;
   height: 100%;
   min-height: 540px;
-  background: #0B1120;
+  background: #0f172a;
 }
 
-.neutral-map {
-  background: #0B1120;
+.neutral-map,
+.dark-rail-map {
+  background: #0f172a;
+}
+
+.dark-rail-map .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
 }
 
 .map-layers {

@@ -67,21 +67,21 @@ export default function DashboardMapCard({ corridorId }) {
             <MapContainer
               center={points[0]}
               zoom={9}
-              className="dashboard-map neutral-map"
+              className="dashboard-map neutral-map dark-rail-map"
               aria-label="Railway corridor map"
               attributionControl
             >
               {!tileFailed && (
                 <>
                   <TileLayer
-                    url="https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png"
-                    opacity={0.35}
-                    attribution='&copy; <a href="https://carto.com/">CARTO</a>'
+                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                    opacity={0.75}
+                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                     eventHandlers={{ tileerror: () => setTileFailed(true) }}
                   />
                   <TileLayer
                     url="https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png"
-                    opacity={0.95}
+                    opacity={0.9}
                     attribution='&copy; <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a>'
                   />
                 </>

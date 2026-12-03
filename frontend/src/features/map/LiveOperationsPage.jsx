@@ -11,7 +11,7 @@ import {
   useMap,
 } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
-import CorridorSimulationOverlay from './CorridorSimulationOverlay.jsx'
+import CorridorSimulationOverlay, { snapPointToCorridorTrack } from './CorridorSimulationOverlay.jsx'
 
 import SimulationClockNotice from '../../components/SimulationClockNotice.jsx'
 import { apiFetch } from '../../lib/apiClient.js'
@@ -483,6 +483,20 @@ export default function LiveOperationsPage() {
   const [showTrains, setShowTrains] = useState(true)
   const [layerFilter, setLayerFilter] = useState('ALL')
   const [focusTarget, setFocusTarget] = useState(null)
+  const [gpsLoading, setGpsLoading] = useState(false)
+  const [gpsWarning, setGpsWarning] = useState('')
+  const [draftBlock, setDraftBlock] = useState(null)
+  const [blockType, setBlockType] = useState('Active maintenance')
+  const [blockDuration, setBlockDuration] = useState('2 hours')
+  const [blockNotes, setBlockNotes] = useState('')
+  const [maintenanceBlocks, setMaintenanceBlocks] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem('railsync_maintenance_blocks')
+      return saved ? JSON.parse(saved) : []
+    } catch {
+      return []
+    }
+  })
 
   const [search, setSearch] = useState('')
   const [tileFailed, setTileFailed] = useState(false)
@@ -653,6 +667,87 @@ export default function LiveOperationsPage() {
     if (bounds.length) setFitTrigger((value) => value + 1)
   }
 
+  function handleMarkBlockAtLocation() {
+    setGpsWarning('')
+    if (!navigator.geolocation) {
+      setGpsWarning('Geolocation is not supported by your browser.')
+      return
+    }
+    setGpsLoading(true)
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setGpsLoading(false)
+        const { latitude, longitude, accuracy } = position.coords
+        const snapped = snapPointToCorridorTrack(latitude, longitude)
+        if (snapped.distanceMeters > 200) {
+          setGpsWarning(
+            `You are ${Math.round(snapped.distanceMeters)}m away from the railway corridor (limit: 200m). Move closer to the track to mark a block.`,
+          )
+          return
+        }
+        setDraftBlock({
+          lat: snapped.lat,
+          lng: snapped.lng,
+          rawLat: latitude,
+          rawLng: longitude,
+          distanceMeters: snapped.distanceMeters,
+          gpsAccuracy: accuracy,
+        })
+        setFocusTarget({ center: [snapped.lat, snapped.lng], zoom: 14 })
+      },
+      (err) => {
+        setGpsLoading(false)
+        setGpsWarning(err.message || 'Unable to retrieve your GPS location.')
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+    )
+  }
+
+  function handleDragDraftBlock(lat, lng) {
+    const snapped = snapPointToCorridorTrack(lat, lng)
+    setDraftBlock((prev) =>
+      prev
+        ? {
+            ...prev,
+            lat: snapped.lat,
+            lng: snapped.lng,
+            distanceMeters: snapped.distanceMeters,
+          }
+        : null,
+    )
+    setFocusTarget({ center: [snapped.lat, snapped.lng], zoom: 14 })
+  }
+
+  function handleConfirmMaintenanceBlock(event) {
+    event.preventDefault()
+    if (!draftBlock) return
+    const newBlock = {
+      id: `blk-${Date.now()}`,
+      lat: draftBlock.lat,
+      lng: draftBlock.lng,
+      rawLat: draftBlock.rawLat,
+      rawLng: draftBlock.rawLng,
+      distanceMeters: draftBlock.distanceMeters,
+      gpsAccuracy: draftBlock.gpsAccuracy,
+      blockType,
+      status: blockType,
+      duration: blockDuration,
+      notes: blockNotes.trim(),
+      createdAt: new Date().toISOString(),
+    }
+    setMaintenanceBlocks((prev) => {
+      const next = [...prev, newBlock]
+      try {
+        window.localStorage.setItem('railsync_maintenance_blocks', JSON.stringify(next))
+      } catch {
+        // ignore storage quota errors
+      }
+      return next
+    })
+    setDraftBlock(null)
+    setBlockNotes('')
+  }
+
   function secondsSinceMidnight(value) {
     if (!value) return 0
     const date = new Date(value)
@@ -793,25 +888,39 @@ export default function LiveOperationsPage() {
                 {pill.label}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={handleMarkBlockAtLocation}
+              disabled={gpsLoading}
+              className="!bg-[#1E4FD8] !text-white !border-[#1E4FD8] hover:!bg-[#1A44B8]"
+            >
+              {gpsLoading ? 'Locating…' : '📍 Mark Block at My Location'}
+            </button>
             <button type="button" onClick={fitCorridor} className="ml-auto">Fit corridor</button>
           </div>
+          {gpsWarning && (
+            <div className="px-4 py-2 bg-amber-950/90 border-b border-amber-500/50 text-amber-200 text-xs flex items-center justify-between" role="alert">
+              <span>⚠ {gpsWarning}</span>
+              <button type="button" onClick={() => setGpsWarning('')} className="text-amber-300 font-bold ml-3">×</button>
+            </div>
+          )}
           <MapContainer
             center={[23.1, 77.9]}
             zoom={9}
-            className="operations-map neutral-map"
+            className="operations-map neutral-map dark-rail-map"
             attributionControl
           >
             {!tileFailed && (
               <>
                 <TileLayer
-                  url="https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png"
-                  opacity={0.35}
-                  attribution='&copy; <a href="https://carto.com/">CARTO</a>'
+                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  opacity={0.75}
+                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                   eventHandlers={{ tileerror: () => setTileFailed(true) }}
                 />
                 <TileLayer
                   url="https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png"
-                  opacity={0.95}
+                  opacity={0.9}
                   attribution='&copy; <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a>'
                 />
               </>
@@ -837,6 +946,9 @@ export default function LiveOperationsPage() {
               showTrains={layerFilter === 'ALL' || layerFilter === 'TRAINS'}
               showMaintenance={layerFilter === 'ALL' || layerFilter === 'MAINTENANCE'}
               focusTarget={focusTarget}
+              customBlocks={maintenanceBlocks}
+              draftBlock={draftBlock}
+              onDragDraftBlock={handleDragDraftBlock}
               onScheduleBlock={(site) => navigate(`/scheduling?section=${encodeURIComponent(site.id)}`)}
             />
             <TrainLayer
@@ -879,6 +991,65 @@ export default function LiveOperationsPage() {
           sections={mapData?.sections || []}
           currentTime={simulation?.simulationState?.simulation_time}
         />
+      )}
+
+      {draftBlock && (
+        <div className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Confirm Maintenance Block">
+          <form onSubmit={handleConfirmMaintenanceBlock} className="w-full max-w-md rounded-xl bg-white border border-slate-200 p-5 shadow-2xl space-y-4 text-slate-900">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold">Confirm Maintenance Block</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Snapped to track: {draftBlock.lat.toFixed(5)}, {draftBlock.lng.toFixed(5)} (offset {Math.round(draftBlock.distanceMeters)}m)
+                </p>
+              </div>
+              <button type="button" onClick={() => setDraftBlock(null)} className="text-slate-400 hover:text-slate-700 font-bold text-lg leading-none">×</button>
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-semibold text-slate-700" htmlFor="block-type-select">Block Type</label>
+              <select
+                id="block-type-select"
+                value={blockType}
+                onChange={(e) => setBlockType(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              >
+                <option value="Planned maintenance">Planned maintenance</option>
+                <option value="Active maintenance">Active maintenance</option>
+                <option value="Restricted">Restricted</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-semibold text-slate-700" htmlFor="block-duration-input">Duration</label>
+              <input
+                id="block-duration-input"
+                type="text"
+                value={blockDuration}
+                onChange={(e) => setBlockDuration(e.target.value)}
+                placeholder="e.g., 2 hours"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-semibold text-slate-700" htmlFor="block-notes-input">Officer Notes</label>
+              <textarea
+                id="block-notes-input"
+                rows={2}
+                value={blockNotes}
+                onChange={(e) => setBlockNotes(e.target.value)}
+                placeholder="Describe track defect, OHE issue, or caution order..."
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setDraftBlock(null)} className="px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                Cancel
+              </button>
+              <button type="submit" className="px-4 py-2 rounded-lg bg-[#1E4FD8] hover:bg-[#1A44B8] text-white text-xs font-semibold">
+                Confirm Maintenance Block
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   )

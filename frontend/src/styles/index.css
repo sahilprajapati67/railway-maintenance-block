@@ -271,8 +271,16 @@ body {
   background:
     linear-gradient(rgba(51, 65, 85, 0.16) 1px, transparent 1px),
     linear-gradient(90deg, rgba(51, 65, 85, 0.16) 1px, transparent 1px),
-    #0B1120;
+    #0f172a;
   background-size: 28px 28px;
+}
+
+.dark-rail-map {
+  background: #0f172a;
+}
+
+.dark-rail-map .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
 }
 
 .map-layers {

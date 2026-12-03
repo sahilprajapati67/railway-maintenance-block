@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@tanstack/react-query": "5.62.3",
+    "@turf/turf": "^7.5.1",
     "framer-motion": "11.11.17",
     "leaflet": "1.9.4",
     "react": "18.3.1",
